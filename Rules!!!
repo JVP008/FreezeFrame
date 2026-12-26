@@ -2,3 +2,4 @@
 2. No direct pushes to main.
 3. dont let two AI agents edit the same files simultaneously.ok .
 4. Every feature has an assigned owner (will have in near future). 
+5. create BRANCH for new-feature.
