@@ -12,6 +12,15 @@
 
 <!-- Pranay or their assistant adds the newest entry below this comment. Keep previous entries intact. -->
 
+### 2026-12-28 17:04 UTC · Team setup · Ready for review
+
+- **Branch and starting commit** — docs/product-requirements from b8dbe54. Code documentation tested at b82d911.
+- **Goal** — Separate the team records from the application's requirements and setup. No change to the product acceptance criteria.
+- **Changed** — Handoffs and planning live here on team-workspace. The code checkout retains README.md, RULES.md, AGENTS.md, docs/PRD.md and docs/SRS.md. Use the README prompt for assistants that need explicit instructions.
+- **Checked** — In a fresh local clone, fetched team-workspace, added the sibling checkout, read all five logs with git show and edited a disposable copy of this log. Only the notes checkout changed. Checked both sets of links and ran python -m pytest -q tests/test_sample.py with three passes.
+- **Blocked** — None for local setup. The cleanup needs the normal main branch review.
+- **Next action** — Each owner reads STATUS.md here and uses the notes checkout for their next entry. Include the code commit tested.
+
 ### 2026-12-28 16:47 UTC · Team setup · Ready for review
 
 - **Branch and starting commit** — docs/product-requirements from eb18a96 for this change.
