@@ -14,3 +14,7 @@ artifacts/
 *.duckdb.wal
 playwright-report/
 test-results/
+
+.audit-env/
+*.tsbuildinfo
+next-env.d.ts
