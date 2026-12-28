@@ -6,6 +6,8 @@ MoneyMule investigation prototype. Follow money through a transaction network, i
 
 | Team guide | What to do |
 | --- | --- |
+| [Product requirements (PRD)](docs/PRD.md) | Understand the investigator, the four-minute comparison and what sets the demo apart. |
+| [Software requirements (SRS)](docs/SRS.md) | Find the behavior, interfaces and acceptance tests for your task. |
 | [Responsibilities](docs/TEAM_ROLES.md) | Find your folders, first handoff and completion criteria. |
 | [Seven-day plan](docs/WEEK.md) | Pick today's task under your name. |
 | [Starter prompts](docs/START_PROMPTS.md) | Copy your section into your coding assistant. |

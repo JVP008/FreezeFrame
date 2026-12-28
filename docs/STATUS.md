@@ -1,5 +1,7 @@
 # Current handoffs
 
+Record the [acceptance test ID](SRS.md), commit and observed result in the proof column. Mark gaps explicitly.
+
 | Owner | Day | Result and proof | Blocker | Receiver and confirmation |
 |---|---|---|---|---|
 | Lead | 1 | Pending | | |

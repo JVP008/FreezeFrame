@@ -1,6 +1,8 @@
 # FreezeFrame | Team kickoff
 
-Read docs/TEAM_ROLES.md first. Then open docs/WEEK.md and copy your prompt from docs/START_PROMPTS.md. Follow [local setup](docs/LOCAL_SETUP.md) to run the existing sample first. Treat completed Day 1 tasks as checks. Build on the existing files.
+Read the [PRD](docs/PRD.md) first. Explain why the 09:05 simulation can start before the 09:08 alert. Open the [SRS](docs/SRS.md) and find the acceptance test for your assignment.
+
+Read [team responsibilities](docs/TEAM_ROLES.md). Then open docs/WEEK.md and copy your prompt from docs/START_PROMPTS.md. Follow [local setup](docs/LOCAL_SETUP.md) to run the existing sample first. Treat completed Day 1 tasks as checks. Build on the existing files.
 
 ## First 15 minutes
 

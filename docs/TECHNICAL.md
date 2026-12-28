@@ -1,5 +1,7 @@
 # FreezeFrame implementation guide
 
+Read the [product scope](PRD.md) and [acceptance criteria](SRS.md) first. This guide explains implementation options.
+
 ## What runs where
 
 | Component | Responsibility | Boundary |
