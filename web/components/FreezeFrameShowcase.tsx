@@ -102,8 +102,8 @@ export function FreezeFrameShowcase() {
             >
               {theme === "light" ? <MoonIcon /> : <SunIcon />}
             </button>
-            <a href="#queue" className="nav-cta">
-              Inspect brief
+            <a href="/explorer" className="nav-cta">
+              Live explorer
             </a>
           </div>
         </nav>
