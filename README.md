@@ -13,7 +13,7 @@ MoneyMule investigation prototype. Follow money through a transaction network, i
 | [Starter prompts](docs/START_PROMPTS.md) | Copy your section into your coding assistant. |
 | [Technical guide](docs/TECHNICAL.md) | Check how the graph, ranking, replay and evaluation fit together. |
 | [Data and API contracts](contracts/README.md) | Compare the [CSV](contracts/transfers.csv) and [case response](contracts/case.json). |
-| [Status](docs/STATUS.md) and [decisions](docs/DECISIONS.md) | Record handoffs and agreed changes. |
+| [Status](docs/STATUS.md) and [decisions](docs/DECISIONS.md) | Open individual handoffs and record shared decisions. |
 
 ## First shared check
 

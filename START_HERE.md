@@ -4,6 +4,10 @@ Read the [PRD](docs/PRD.md) first. Explain why the 09:05 simulation can start be
 
 Read [team responsibilities](docs/TEAM_ROLES.md). Then open docs/WEEK.md and copy your prompt from docs/START_PROMPTS.md. Follow [local setup](docs/LOCAL_SETUP.md) to run the existing sample first. Treat completed Day 1 tasks as checks. Build on the existing files.
 
+## Resume or switch assistants
+
+Open [the handoff index](docs/STATUS.md). Read your own log and the latest evidence from anyone you depend on. Copy the resume prompt there when changing tools.
+
 ## First 15 minutes
 
 1. Lead shares one commit with the whole team. Everyone starts from that commit on their own branch. Use the same repository layout in separate local copies. Each AI session needs the files and your name and day.
@@ -23,4 +27,4 @@ Charu supplies clean inputs to Jayesh and the lead. Jayesh returns ranked eviden
 
 ## Daily close
 
-Each owner updates their row in docs/STATUS.md on their branch. Include one command, screenshot or result the next person can verify. Review the combined build for 15 minutes. Record agreed changes in docs/DECISIONS.md, update the affected example and tell everyone to pull. Chat is for quick discussion. The latest agreed files are the shared record.
+Each owner adds a dated entry to their own file under docs/handoffs/ using the [template](docs/STATUS.md). Include one command, screenshot or result the next person can verify. Review the combined build for 15 minutes. Record agreed changes in docs/DECISIONS.md, update the affected example and tell everyone to pull. Chat is for quick discussion. The latest agreed files are the shared record.
