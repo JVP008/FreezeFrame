@@ -1,0 +1,106 @@
+{
+  "run_id": "demo",
+  "case_id": "case-01",
+  "source": "synthetic sample",
+  "as_of": "2026-01-01T09:08:00Z",
+  "first_alert_at": "2026-01-01T09:08:00Z",
+  "method": "sample_rules",
+  "anchor_accounts": [
+    "A",
+    "B"
+  ],
+  "nodes": [
+    {
+      "id": "P1"
+    },
+    {
+      "id": "P2"
+    },
+    {
+      "id": "P3"
+    },
+    {
+      "id": "P4"
+    },
+    {
+      "id": "A"
+    },
+    {
+      "id": "B"
+    },
+    {
+      "id": "C"
+    }
+  ],
+  "transfers": [
+    {
+      "transfer_id": "T01",
+      "sender_id": "P1",
+      "receiver_id": "A",
+      "occurred_at": "2026-01-01T09:00:00Z",
+      "amount_paise": 250000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:00:00Z"
+    },
+    {
+      "transfer_id": "T02",
+      "sender_id": "P2",
+      "receiver_id": "A",
+      "occurred_at": "2026-01-01T09:00:00Z",
+      "amount_paise": 250000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:00:00Z"
+    },
+    {
+      "transfer_id": "T03",
+      "sender_id": "P3",
+      "receiver_id": "A",
+      "occurred_at": "2026-01-01T09:00:00Z",
+      "amount_paise": 250000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:00:00Z"
+    },
+    {
+      "transfer_id": "T04",
+      "sender_id": "P4",
+      "receiver_id": "A",
+      "occurred_at": "2026-01-01T09:00:00Z",
+      "amount_paise": 250000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:00:00Z"
+    },
+    {
+      "transfer_id": "T05",
+      "sender_id": "A",
+      "receiver_id": "B",
+      "occurred_at": "2026-01-01T09:03:00Z",
+      "amount_paise": 900000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:03:00Z"
+    },
+    {
+      "transfer_id": "T06",
+      "sender_id": "B",
+      "receiver_id": "C",
+      "occurred_at": "2026-01-01T09:08:00Z",
+      "amount_paise": 600000,
+      "currency": "INR",
+      "observed_at": "2026-01-01T09:08:00Z"
+    }
+  ],
+  "evidence_ids": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06"
+  ],
+  "later_evidence_ids": [],
+  "reasons": [
+    "Four payers funded A. A sent money to B, which forwarded part to C within five minutes."
+  ],
+  "cautions": [
+    "A merchant settlement could look similar. Review the source transfers."
+  ]
+}
