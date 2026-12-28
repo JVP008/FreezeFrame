@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.next/
+local_data/
+artifacts/
+*.duckdb
+*.duckdb.wal
+playwright-report/
+test-results/

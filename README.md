@@ -1,1 +1,20 @@
-# MoneyMule
+# FreezeFrame | FT-04
+
+MoneyMule investigation prototype. Follow money through a transaction network, inspect the evidence behind an alert and compare simulated hold times.
+
+**[Start here](START_HERE.md)** to join the team. This branch provides the shared structure, agreements and fictional examples. The app is still to be built.
+
+| Team guide | What to do |
+| --- | --- |
+| [Responsibilities](docs/TEAM_ROLES.md) | Find your folders, first handoff and completion criteria. |
+| [Seven-day plan](docs/WEEK.md) | Pick today's task under your name. |
+| [Starter prompts](docs/START_PROMPTS.md) | Copy your section into your coding assistant. |
+| [Technical guide](docs/TECHNICAL.md) | Check how the graph, ranking, replay and evaluation fit together. |
+| [Data and API contracts](contracts/README.md) | Compare the [CSV](contracts/transfers.csv) and [case response](contracts/case.json). |
+| [Status](docs/STATUS.md) and [decisions](docs/DECISIONS.md) | Record handoffs and agreed changes. |
+
+## First shared check
+
+Find T06 in both example files. The graph should show B paying C INR 6,000 at 09:08 UTC. The return payment at 09:10 must remain hidden at this point.
+
+Follow the [collaboration rules](Rules!!!). Create your own branch from the agreed starting commit. Avoid simultaneous agent edits to the same file and use pull requests for main.
