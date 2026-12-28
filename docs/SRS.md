@@ -1,6 +1,6 @@
 # FreezeFrame · Software requirements specification
 
-**Prototype v1 · FT-04 · CrossParadoxo** · [Product goals and example](PRD.md) · [Setup](LOCAL_SETUP.md) · [Interfaces](../contracts/README.md) · [Design notes](TECHNICAL.md)
+**Prototype v1 · FT-04 · CrossParadoxo** · [Product goals and example](PRD.md) · [Setup](../README.md#run-freezeframe-locally) · [Interfaces](#shared-interfaces) · [Design notes](https://github.com/JVP008/FreezeFrame/blob/team-workspace/TECHNICAL.md)
 
 This document describes the behavior required for the seven-day prototype. A requirement is a target until its test passes. The merged starting point, commit 702d8ff, supports health, a fixed demo case, graph selection and sample checks. All other behavior needs implementation or verification.
 
@@ -33,7 +33,7 @@ flowchart LR
 
 ## 2. Data and API rules
 
-Use the [contract tables](../contracts/README.md) for field definitions and endpoint shapes. The [CSV](../contracts/transfers.csv) contains all eight payments. The [JSON](../contracts/case.json) fixes the six visible transfers for one snapshot. Keep the original demo route stable for smoke tests. A new upload must never fall back silently to the example.
+Use the [contract tables](#shared-interfaces) for field definitions and endpoint shapes. The [CSV](../contracts/transfers.csv) contains all eight payments. The [JSON](../contracts/case.json) fixes the six visible transfers for one snapshot. Keep the original demo route stable for smoke tests. A new upload must never fall back silently to the example.
 
 | ID | Required behavior | Observable pass condition |
 |---|---|---|
@@ -121,7 +121,7 @@ Show counts and denominators per method, one miss or false alert when available,
 | NFR-01 | Operate offline after installation on one laptop. Bind locally, limit browser origins, use local model files and keep secrets, raw data and answer keys out of Git. | Disconnect a second prepared laptop. Open both sources, reset the example and export. Confirm no external requests are required. |
 | NFR-02 | Keep computation bounded and visible. | Record machine, dataset size, runtime, maximum search size, rejections and truncations. A truncated search must show a warning in the view and report. |
 | NFR-03 | Make results reproducible and readable. | Repeat identical versioned runs. Check stable evidence and ranking, explicit UTC and currency labels, a text alternative to graph interaction and visible source labels. |
-| NFR-04 | Maintain a runnable build. | Run Python tests, clean npm install, type generation, strict TypeScript check, production build and Playwright. Follow [local setup](LOCAL_SETUP.md). A passing sample workflow covers only the existing sample. |
+| NFR-04 | Maintain a runnable build. | Run Python tests, clean npm install, type generation, strict TypeScript check, production build and Playwright. Follow [local setup](../README.md#run-freezeframe-locally). A passing sample workflow covers only the existing sample. |
 
 ### Acceptance matrix for people and AI assistants
 
@@ -134,4 +134,49 @@ Show counts and denominators per method, one miss or false alert when available,
 | AT-05 | G5 · DET-03, EV-01–04 | Reproduce three rankings, check one duplicate credit and one empty denominator, then remove the model and verify a visible fallback. | Anuja + Charu |
 | AT-06 | G1–G5 · NFR-01–04 | Run CI and repeat the full offline demo on a second laptop. Record the commit, commands, elapsed time and gaps. | Pranay + Anuja |
 
-Keep expected results independent of the production calculation. Record proof against test IDs in your [individual handoff](STATUS.md). A missing required source, leaked answer, wrong amount, future evidence, broken import or unrepeatable demonstration blocks a complete claim. Record changed assumptions in [decisions](DECISIONS.md) and update affected tests and contracts together.
+Keep expected results independent of the production calculation. Record proof against test IDs in your [individual handoff](https://github.com/JVP008/FreezeFrame/blob/team-workspace/STATUS.md). A missing required source, leaked answer, wrong amount, future evidence, broken import or unrepeatable demonstration blocks a complete claim. Record changed assumptions in [decisions](https://github.com/JVP008/FreezeFrame/blob/team-workspace/DECISIONS.md) and update affected tests and contracts together.
+
+## Shared interfaces
+
+Implemented in the starter app: GET /health and GET /api/v1/runs/demo/cases/case-01 for the fixed sample snapshot. See /docs on the running API. The remaining routes below are planned.
+
+Start with [transfers.csv](../contracts/transfers.csv) and [case.json](../contracts/case.json). The CSV is the full fictional history. The JSON is a proposed sample response for the case detail endpoint at 09:08 UTC. The complaint at 09:04 concerns T01 through T04 and is separate from the payments. Opening balances and complaint belong to the replay example only. Never include the complaint or answer key in model features. See section 4 for worked amounts.
+
+### Inputs and database schema
+
+**Custom CSV.** Require transfer_id, sender_id, receiver_id, occurred_at, amount_paise and currency. Use INR, positive integer paise and timestamps with an explicit offset. Optional observed_at defaults to occurred_at with that assumption displayed. Preserve account IDs as strings. Normalize times to UTC. Make the timezone visible.
+
+**IBM import.** Read the selected release’s actual header. Identify accounts by bank plus account and keep leading zeros. Use a stable source row key if transaction IDs are absent. Map both paid and received values with their original currencies. Record the assumed time basis if the file lacks a timezone. Never use a row number to infer the order of simultaneous transfers.
+
+**Validation.** Reject missing fields, invalid amounts, conflicting IDs or ambiguous times with row-level messages. Count identical duplicate rows once and report their count. Separate genuinely repeated transfers by ID. Read only supplied synthetic files or known local IBM runs. Put explicit limits on upload size and candidate expansion. Never load a model supplied through the upload form.
+
+| Table and key | Important fields | Purpose |
+| --- | --- | --- |
+| runs · run_id | source, version, status, window_start, window_end, row_counts, assumptions | One import and its provenance |
+| transfers · run_id + transfer_id | sender, receiver, occurred_at, observed_at, paid_minor, paid_currency, received_minor, received_currency | Directed ledger. Store IDs as text, times in UTC, integer amounts and currency scale. Preserve exact source decimals when scaling is unclear. |
+| cases · run_id + case_id | first_seen, anchor_account, original_reasons, model_version | Immutable first alert |
+| case_edges · run_id + case_id + transfer_id | visible_from, role, hop | Link original and later evidence to source transactions |
+| rankings · run_id + case_id + method + as_of | score, rank, feature_version, reason_codes | Reproduce a particular queue without changing the initial alert |
+| reviews · review_id | run_id, case_id, as_of, decision, reason, recorded_at | Bind an analyst’s decision to its exact evidence snapshot |
+| metrics · evaluation_id + source + method | split, model_version, window, counts, exclusions | Retain denominators and the exact test scope |
+
+Keep the replay opening balances and complaint in a separate versioned example. Keep the answer key in a separate evaluation file keyed by run and transfer ID. The detector must work with that file removed.
+
+### API agreements
+
+Use the prefix `/api/v1`. All run and case lookups check that the case belongs to the run. Return times in UTC and amounts in minor units with currency metadata. The browser formats them for display.
+
+| Request | Input | Success response |
+| --- | --- | --- |
+| POST /runs | Multipart CSV or prepared IBM sample ID | 202 with run_id and processing status |
+| GET /runs/{run} | Run ID | Status, source, available times, accepted, duplicate and rejected counts, and errors |
+| GET /runs/{run}/cases | as_of, method and limit | Ranked case IDs, first alert times, reasons and coverage warnings |
+| GET /runs/{run}/cases/{case} | as_of and method | Nodes, directed transfers, original evidence IDs, later evidence, scores and cautions |
+| POST /runs/{run}/cases/{case}/reviews | as_of, decision and reason | Review ID tied to that snapshot |
+| GET /runs/{run}/cases/{case}/report | as_of, method and optional matching review ID | JSON download with source, visible evidence, model version, assumptions and decision |
+| POST /replay | Example ID, onward amount in paise and two hold times | Independent balances, disputed estimates and ranges, legitimate estimates, blocked events and warnings |
+| GET /evaluations | Evaluation ID or latest completed comparison | Source-specific metrics with numerator, denominator and exclusions |
+
+**Failures.** Use 422 for malformed inputs, 413 for oversized uploads, 404 for an unknown or not-yet-visible case and 409 for a run still processing or a mismatched review. Return a short message and a field or row reference when available. A missing ledger produces an explicit unavailable estimate with a reason. Zero is a valid amount and must remain distinct from missing evidence.
+
+**Local operation.** Bind both services to the demo machine. Use one configured API address and restrict local browser access to the dashboard origin. Bundle graph assets and use a local model. Record dependency versions and a tested start procedure. On the second laptop, disconnect the network and repeat the full demonstration.

@@ -6,7 +6,7 @@ CrossParadoxo · PICT TechFiesta · Prototype v1 · Five contributors · Seven d
 
 **FreezeFrame helps a bank investigator decide which money trail to review, see exactly what raised the alert, and explore how waiting could affect disputed and legitimate funds.**
 
-[Software requirements](SRS.md) · [Run the current sample](LOCAL_SETUP.md) · [Team responsibilities](TEAM_ROLES.md) · [Weekly assignments](WEEK.md)
+[Software requirements](SRS.md) · [Run the current sample](../README.md#run-freezeframe-locally) · [Team responsibilities](https://github.com/JVP008/FreezeFrame/blob/team-workspace/TEAM_ROLES.md) · [Weekly assignments](https://github.com/JVP008/FreezeFrame/blob/team-workspace/WEEK.md)
 
 ## 1. The decision we want to improve
 
@@ -112,6 +112,6 @@ Plan for 70–105 total person-hours across five people. Preserve the handoffs e
 
 ## 7. Source and decision notes
 
-The team’s *FT-04 Master Intelligence Report* (PDF p. 7) summarizes the seven challenge capabilities. *Final v2* (slides 2–5) describes the original detection, tracing and replay pitch. *How we find and investigate money-mule networks* and *54 ideas explained in plain English* supply the investigator example and false-alarm concerns. The [technical guide](TECHNICAL.md) and [contracts](../contracts/README.md) define this week’s narrower implementation.
+The team’s *FT-04 Master Intelligence Report* (PDF p. 7) summarizes the seven challenge capabilities. *Final v2* (slides 2–5) describes the original detection, tracing and replay pitch. *How we find and investigate money-mule networks* and *54 ideas explained in plain English* supply the investigator example and false-alarm concerns. The [technical guide](https://github.com/JVP008/FreezeFrame/blob/team-workspace/TECHNICAL.md) and [contracts](SRS.md#shared-interfaces) define this week’s narrower implementation.
 
 The five-person schedule, five reviews per hour, sample figures and proposed test limits are team choices. The original organizer rubric was not independently verified here. Earlier offline experiments and slide figures are background material. Only results reproduced on the current build belong in its performance claims.
