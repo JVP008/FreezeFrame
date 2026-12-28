@@ -1,0 +1,75 @@
+{
+  "schema_version": "day1-v1",
+  "seed": 42,
+  "source": "synthetic_seeded_generator",
+  "ibm_hi_small_access": "unverified",
+  "scenarios": {
+    "legitimate_merchant": {
+      "scenario": "legitimate_merchant",
+      "seed": 42,
+      "input_file": "inputs/legitimate_merchant.csv",
+      "expected_relay_alert": false,
+      "expected_loop": false,
+      "merchant_account": "MERCH_001",
+      "distinct_senders": 6,
+      "total_inflow_paise": 812800,
+      "total_outflow_paise": 0,
+      "retained_ratio": 1.0,
+      "equal_amount_distinct_id_pair": [
+        "M-042-T001",
+        "M-042-T002"
+      ],
+      "notes": "Busy merchant receives more distinct senders than a 4-payer relay, includes two equal-value payments with unique transfer_ids, and retains all funds within the window (no rapid two-hop forwarding)."
+    },
+    "mule_relay": {
+      "scenario": "mule_relay",
+      "seed": 42,
+      "input_file": "inputs/mule_relay.csv",
+      "expected_relay_alert": true,
+      "expected_loop": true,
+      "core_accounts": [
+        "RELAY_A",
+        "RELAY_B",
+        "RELAY_C"
+      ],
+      "anchor_accounts": [
+        "RELAY_A",
+        "RELAY_B"
+      ],
+      "first_alert_at": "2026-01-02T11:07:00Z",
+      "first_alert_evidence_ids": [
+        "R-042-T001",
+        "R-042-T002",
+        "R-042-T003",
+        "R-042-T004",
+        "R-042-T005",
+        "R-042-T006"
+      ],
+      "later_evidence_ids": [
+        "R-042-T007",
+        "R-042-T008"
+      ],
+      "loop": {
+        "cycle_accounts": [
+          "RELAY_A",
+          "RELAY_B",
+          "RELAY_C",
+          "RELAY_A"
+        ],
+        "closing_transfer_id": "R-042-T007",
+        "closed_at": "2026-01-02T11:09:00Z"
+      },
+      "forwarding_ratios": {
+        "RELAY_A": 0.8266,
+        "RELAY_B": 0.8327
+      },
+      "total_inflow_to_anchor_a_paise": 940000,
+      "hop1_paise": 777000,
+      "hop2_paise": 647000,
+      "elapsed_hop1_minutes": 4,
+      "elapsed_hop2_minutes": 3,
+      "notes": "Two-hop rapid relay within a 15-minute rolling window with both forwarding ratios inside 50%-125%. If include_later_loop is true, the closing cycle edge occurs after first_alert_at and must not be used to trigger the earlier alert."
+    }
+  },
+  "note": "Keep this file separate from inputs/ and exclude it from detector/model features. For formal held-out evaluation (EV-01), store final answer keys outside the repository."
+}
