@@ -1,5 +1,7 @@
 # Shared interfaces
 
+Implemented in the starter app: GET /health and GET /api/v1/runs/demo/cases/case-01 for the fixed sample snapshot. See /docs on the running API. The remaining routes below are planned.
+
 Start with transfers.csv and case.json. The CSV is the full fictional history. The JSON is a proposed sample response for the case detail endpoint at 09:08 UTC. The complaint at 09:04 concerns T01 through T04 and is separate from the payments. Opening balances and complaint belong to the replay example only. Never include the complaint or answer key in model features. Use docs/TECHNICAL.md for worked amounts.
 
 ## Inputs and database schema

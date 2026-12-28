@@ -2,7 +2,7 @@
 
 MoneyMule investigation prototype. Follow money through a transaction network, inspect the evidence behind an alert and compare simulated hold times.
 
-**[Start here](START_HERE.md)** to join the team. This branch provides the shared structure, agreements and fictional examples. The app is still to be built.
+**[Start here](START_HERE.md)** to join the team. **[Run the sample app](docs/LOCAL_SETUP.md)** with Python 3.13 and Node.js 26. The Next.js graph reads a single synthetic case from FastAPI and DuckDB.
 
 | Team guide | What to do |
 | --- | --- |

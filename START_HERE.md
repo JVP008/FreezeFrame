@@ -1,6 +1,6 @@
 # FreezeFrame | Team kickoff
 
-Read docs/TEAM_ROLES.md first. Then open docs/WEEK.md and copy your prompt from docs/START_PROMPTS.md. This kit contains agreements and examples. Application code comes next.
+Read docs/TEAM_ROLES.md first. Then open docs/WEEK.md and copy your prompt from docs/START_PROMPTS.md. Follow [local setup](docs/LOCAL_SETUP.md) to run the existing sample first. Treat completed Day 1 tasks as checks. Build on the existing files.
 
 ## First 15 minutes
 
