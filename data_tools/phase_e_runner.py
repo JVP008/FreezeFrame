@@ -1,10 +1,11 @@
-"""Phase E experiment runner aligned strictly with phase-e-protocol-v2.0.
+"""Phase E experiment runner aligned strictly with phase-e-protocol-v2.1.
 
 DO NOT execute on IBM HI-Small data until explicitly approved after code review.
 
 Guarantees:
   - Validates exact frozen JSON blocks from PHASE_E_EXPERIMENT_PROTOCOL.md before
-    loading any data; stops immediately on any mismatch.
+    loading any data; derives run counts and feature sets directly from the
+    validated protocol rather than duplicating hard-coded ablation lists.
   - Positional CSV reading (duplicate 'Account' header at indices 2 and 4).
   - Derived Bank ID normalization (raw.lstrip('0') or '0'); raw columns untouched.
   - Hard temporal cutoff: Sep 1 is warm-up history ONLY; Sep 2-6 is training ONLY;
@@ -14,11 +15,12 @@ Guarantees:
     from all graph state (degrees, reverse edges, intervals, ratios, counters).
   - Strictly earlier-minute causality (occurred_minute < m); same-minute rows are
     batched after scoring.
-  - Missing `recv_to_fwd_interval_min` and missing `same_curr_ratio_in_50_125`
-    are stored as NaN (never silently imputed to 0).
-  - `same_curr_ratio_in_50_125` tracks inflows by `(receiver, receiving_currency) -> amount_received`.
-  - Runs all 25 frozen comparisons (1 ACH-only rule + 12 Arm B primary + 12 Arm C)
-    with identical frozen LGBMClassifier hyperparameters and seed.
+  - Missing `recv_to_fwd_interval_min` is stored as NaN (never silently imputed to 0).
+  - `same_curr_ratio_in_50_125` is excluded with status `excluded_for_invalid_evidence`
+    and rejected if ever requested in a feature list.
+  - Runs all frozen comparisons derived from the protocol (21 runs for v2.1:
+    1 ACH-only rule + 10 Arm B primary + 10 Arm C) with identical frozen
+    LGBMClassifier hyperparameters and seed.
   - Feature retention rule: retain if passes EITHER add-one OR remove-one; record
     which test(s) passed; Arm B (payment-format-free) is PRIMARY.
   - Stops loudly on unknown categories, invalid amounts, invalid timestamps, or
@@ -60,7 +62,7 @@ TS_RE = re.compile(r"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}$")
 BEGIN_RE = re.compile(r"^BEGIN LAUNDERING ATTEMPT - ([^:]+?)(?::\s*(.*))?$")
 END_RE = re.compile(r"^END LAUNDERING ATTEMPT - ([^:]+?)\s*$")
 
-PROTOCOL_VERSION = "phase-e-protocol-v2.0"
+PROTOCOL_VERSION = "phase-e-protocol-v2.1"
 EXPECTED_HYPERPARAMS: dict[str, Any] = {
     "objective": "binary",
     "boosting_type": "gbdt",
@@ -89,18 +91,24 @@ EXPECTED_KEEP_RULE = {
     "require_non_negative_sep7": True,
     "require_non_negative_sep8": True,
 }
-EXPECTED_BASELINE_NO_FORMAT = ["amount_paid", "payment_currency", "hour_of_day"]
-EXPECTED_BASELINE_WITH_FORMAT = [*EXPECTED_BASELINE_NO_FORMAT, "payment_format"]
-EXPECTED_GRAPH_UNITS: dict[str, list[str]] = {
-    "reverse_edge_prior_24h": ["reverse_edge_prior_24h"],
-    "new_receiver_edge": ["new_receiver_edge"],
-    "sender_in_to_out_ratio_6h": ["sender_in_to_out_ratio_6h"],
-    "interval_unit": ["no_earlier_receipt", "recv_to_fwd_interval_min"],
-    "same_curr_ratio_in_50_125": ["same_curr_ratio_in_50_125"],
-}
+COMPUTED_FEATURE_COLUMNS = frozenset(
+    {
+        "amount_paid",
+        "payment_currency",
+        "hour_of_day",
+        "payment_format",
+        "reverse_edge_prior_24h",
+        "new_receiver_edge",
+        "sender_in_to_out_ratio_6h",
+        "no_earlier_receipt",
+        "recv_to_fwd_interval_min",
+    }
+)
+PRIMARY_ARM_LABEL = "arm_b (payment-format-free)"
 
 PROHIBITED_ALWAYS = frozenset(
     {
+        "same_curr_ratio_in_50_125",
         "is_cross_currency",
         "receiving_currency",
         "from_bank",
@@ -165,13 +173,50 @@ def _parse_positive_amount(raw: str, field_name: str) -> float:
     return float(dec)
 
 
-def _check_feature_list(features: list[str], *, allow_payment_format: bool) -> None:
+def _check_feature_list(
+    features: list[str],
+    *,
+    allow_payment_format: bool,
+    excluded_cols: frozenset[str] = frozenset(),
+) -> None:
+    forbidden = PROHIBITED_ALWAYS | frozenset(c.lower() for c in excluded_cols)
     for f in features:
         low = f.lower()
-        if low in PROHIBITED_ALWAYS:
-            raise ProtocolError(f"Prohibited leakage column in feature list: {f}")
+        if low in forbidden:
+            raise ProtocolError(f"Prohibited/excluded column in feature list: {f}")
         if not allow_payment_format and low in FORMAT_SHORTCUT_COLS:
             raise ProtocolError(f"Format shortcut disallowed in payment-format-free arm: {f}")
+
+
+def expected_total_runs(proto: dict[str, Any]) -> int:
+    """Derive exact total comparison run count directly from the frozen protocol."""
+    n_units = len(proto["feature_sets"]["graph_candidate_units"])
+    runs_per_arm = 2 + 2 * n_units  # baseline + add-one + full + remove-one
+    return 1 + 2 * runs_per_arm  # 1 ACH-only rule + Arm B + Arm C
+
+
+def validate_manifest(manifest: dict[str, Any], proto: dict[str, Any]) -> None:
+    """Validate run manifest consistency directly against the frozen protocol."""
+    expected_runs = expected_total_runs(proto)
+    if manifest.get("protocol_version") != proto["protocol_version"]:
+        raise ProtocolError(
+            f"Manifest protocol_version {manifest.get('protocol_version')!r} != {proto['protocol_version']!r}"
+        )
+    if manifest.get("protocol_sha256") != proto["protocol_sha256"]:
+        raise ProtocolError("Manifest protocol_sha256 mismatch")
+    if manifest.get("total_runs") != expected_runs:
+        raise ProtocolError(f"Manifest total_runs {manifest.get('total_runs')} != expected {expected_runs}")
+    if manifest.get("primary_arm") != PRIMARY_ARM_LABEL:
+        raise ProtocolError(f"Manifest primary_arm {manifest.get('primary_arm')!r} != {PRIMARY_ARM_LABEL!r}")
+    if manifest.get("excluded_for_invalid_evidence") != proto["feature_sets"].get("excluded_for_invalid_evidence", {}):
+        raise ProtocolError("Manifest excluded_for_invalid_evidence mismatch")
+    if manifest.get("excluded_failed_phase_d") != proto["feature_sets"].get("excluded_failed_phase_d", {}):
+        raise ProtocolError("Manifest excluded_failed_phase_d mismatch")
+    expected_unit_keys = set(proto["feature_sets"]["graph_candidate_units"].keys())
+    if set(manifest.get("primary_retention_arm_b", {}).keys()) != expected_unit_keys:
+        raise ProtocolError("Manifest primary_retention_arm_b keys mismatch protocol graph units")
+    if set(manifest.get("comparison_retention_arm_c", {}).keys()) != expected_unit_keys:
+        raise ProtocolError("Manifest comparison_retention_arm_c keys mismatch protocol graph units")
 
 
 def _extract_json_blocks(text: str) -> list[dict[str, Any]]:
@@ -197,28 +242,48 @@ def load_and_verify_protocol(proto_path: Path) -> dict[str, Any]:
         raise ProtocolError("FROZEN_BUDGETS mismatch against runner constants")
     if keep_rule != EXPECTED_KEEP_RULE:
         raise ProtocolError("FROZEN_KEEP_RULE mismatch against runner constants")
-    if feature_sets.get("non_graph_baseline_no_format") != EXPECTED_BASELINE_NO_FORMAT:
-        raise ProtocolError("non_graph_baseline_no_format mismatch")
-    if feature_sets.get("non_graph_baseline_with_format") != EXPECTED_BASELINE_WITH_FORMAT:
-        raise ProtocolError("non_graph_baseline_with_format mismatch")
-    if feature_sets.get("graph_candidate_units") != EXPECTED_GRAPH_UNITS:
-        raise ProtocolError("graph_candidate_units mismatch")
 
-    expected_full_b = [
-        *EXPECTED_BASELINE_NO_FORMAT,
-        *[c for cols in EXPECTED_GRAPH_UNITS.values() for c in cols],
-    ]
-    expected_full_c = [
-        *EXPECTED_BASELINE_WITH_FORMAT,
-        *[c for cols in EXPECTED_GRAPH_UNITS.values() for c in cols],
-    ]
+    base_b = feature_sets.get("non_graph_baseline_no_format")
+    base_c = feature_sets.get("non_graph_baseline_with_format")
+    graph_units = feature_sets.get("graph_candidate_units")
+    excluded_invalid = feature_sets.get("excluded_for_invalid_evidence")
+    excluded_failed = feature_sets.get("excluded_failed_phase_d")
+
+    if not isinstance(base_b, list) or not base_b:
+        raise ProtocolError("non_graph_baseline_no_format must be a non-empty list")
+    if base_c != [*base_b, "payment_format"]:
+        raise ProtocolError("non_graph_baseline_with_format must equal baseline_no_format + ['payment_format']")
+    if not isinstance(graph_units, dict) or not graph_units:
+        raise ProtocolError("graph_candidate_units must be a non-empty mapping")
+    if not isinstance(excluded_invalid, dict) or "same_curr_ratio_in_50_125" not in excluded_invalid:
+        raise ProtocolError("excluded_for_invalid_evidence must include same_curr_ratio_in_50_125")
+    if not isinstance(excluded_failed, dict):
+        raise ProtocolError("excluded_failed_phase_d must be a mapping")
+
+    for unit_name, unit_cols in graph_units.items():
+        if not isinstance(unit_cols, list) or not unit_cols or not all(isinstance(c, str) for c in unit_cols):
+            raise ProtocolError(f"Invalid column list for graph unit {unit_name!r}")
+
+    graph_cols = [c for cols in graph_units.values() for c in cols]
+    if len(graph_cols) != len(set(graph_cols)):
+        raise ProtocolError("Duplicate column across graph_candidate_units")
+    if not set(base_b).isdisjoint(graph_cols):
+        raise ProtocolError("non_graph_baseline_no_format overlaps graph_candidate_units")
+
+    expected_full_b = [*base_b, *graph_cols]
+    expected_full_c = [*base_c, *graph_cols]
     if feature_sets.get("full_model_no_format") != expected_full_b:
-        raise ProtocolError("full_model_no_format mismatch")
+        raise ProtocolError("full_model_no_format mismatch against baseline + graph_candidate_units")
     if feature_sets.get("full_model_with_format") != expected_full_c:
-        raise ProtocolError("full_model_with_format mismatch")
+        raise ProtocolError("full_model_with_format mismatch against baseline + graph_candidate_units")
 
-    _check_feature_list(expected_full_b, allow_payment_format=False)
-    _check_feature_list(expected_full_c, allow_payment_format=True)
+    unknown_cols = set(expected_full_c) - COMPUTED_FEATURE_COLUMNS
+    if unknown_cols:
+        raise ProtocolError(f"Protocol requests unsupported feature columns: {sorted(unknown_cols)}")
+
+    excluded_cols = frozenset(excluded_invalid.keys()) | frozenset(excluded_failed.keys())
+    _check_feature_list(expected_full_b, allow_payment_format=False, excluded_cols=excluded_cols)
+    _check_feature_list(expected_full_c, allow_payment_format=True, excluded_cols=excluded_cols)
 
     return {
         "protocol_version": PROTOCOL_VERSION,
@@ -234,7 +299,7 @@ def build_ablation_feature_sets(
     baseline: list[str],
     graph_units: dict[str, list[str]],
 ) -> list[tuple[str, list[str]]]:
-    """Return ordered list of 12 (run_suffix, feature_cols) specifications per arm."""
+    """Return ordered list of (2 + 2*len(graph_units)) (run_suffix, feature_cols) specs per arm."""
     all_graph_cols = [col for cols in graph_units.values() for col in cols]
     full = [*baseline, *all_graph_cols]
     runs: list[tuple[str, list[str]]] = [("baseline", list(baseline))]
@@ -387,7 +452,6 @@ def build_feature_splits(
 
     # Strictly earlier-minute causal replay (Sep 1 updates state only).
     last_in_min: dict[int, int] = {}
-    last_in_amt_by_curr: dict[tuple[int, int], float] = {}  # (receiver, receiving_currency) -> amt_recv
     in_history_6h: dict[int, deque[tuple[int, int]]] = defaultdict(deque)
     out_history_6h: dict[int, deque[tuple[int, int]]] = defaultdict(deque)
     prior_edges_all: set[tuple[int, int]] = set()
@@ -445,12 +509,6 @@ def build_feature_splits(
                     no_receipt = 0
                     interval_min = float(m - li)
 
-                last_same = last_in_amt_by_curr.get((sid, cid_paid))
-                if last_same is None or last_same <= 0:
-                    same_curr_ratio = float("nan")  # Resolved leakage: NEVER impute missing to 0!
-                else:
-                    same_curr_ratio = 1.0 if (0.50 <= (amt_paid / last_same) <= 1.25) else 0.0
-
                 s_in_dq = in_history_6h.get(sid)
                 if s_in_dq:
                     _prune(s_in_dq, cutoff_6h)
@@ -483,7 +541,6 @@ def build_feature_splits(
                         "sender_in_to_out_ratio_6h": s_in_tx / (s_out_tx + 1.0),
                         "no_earlier_receipt": no_receipt,
                         "recv_to_fwd_interval_min": interval_min,
-                        "same_curr_ratio_in_50_125": same_curr_ratio,
                         "_label": is_l,
                         "_in_pattern": in_pat,
                         "_occurred_minute": m,
@@ -493,12 +550,10 @@ def build_feature_splits(
                 )
 
         # Step 2: Update rolling state strictly AFTER scoring all rows in minute m (non-self only!).
-        for sid, rid, _amt_paid, amt_recv, _cid_paid, cid_recv, _pay_fmt, _hour_d, _is_l, is_self, _in_pat, _row_hash in txs:
+        for sid, rid, _amt_paid, _amt_recv, _cid_paid, _cid_recv, _pay_fmt, _hour_d, _is_l, is_self, _in_pat, _row_hash in txs:
             if is_self:
                 continue
             last_in_min[rid] = m
-            # Use ACTUAL received amount & received currency (fixes cross-currency update!).
-            last_in_amt_by_curr[(rid, cid_recv)] = amt_recv
             in_history_6h[rid].append((m, sid))
             out_history_6h[sid].append((m, rid))
             prior_edges_all.add((sid, rid))
@@ -677,7 +732,7 @@ def run_phase_e(
     hyperparams_override: dict[str, Any] | None = None,
     _allow_external_out_dir_for_tests: bool = False,
 ) -> dict[str, Any]:
-    """Execute all 25 frozen Phase E comparisons and save artifacts."""
+    """Execute all frozen Phase E comparisons derived from the protocol and save artifacts."""
     proto = load_and_verify_protocol(Path(proto_path))
     out_path = Path(out_dir).resolve() if _allow_external_out_dir_for_tests else _ensure_under_local_data(Path(out_dir))
     scores_dir = out_path / "scores"
@@ -696,6 +751,10 @@ def run_phase_e(
     budgets = proto["budgets"]
     params = hyperparams_override if hyperparams_override is not None else proto["hyperparams"]
     graph_units = proto["feature_sets"]["graph_candidate_units"]
+    excluded_invalid = proto["feature_sets"].get("excluded_for_invalid_evidence", {})
+    excluded_failed = proto["feature_sets"].get("excluded_failed_phase_d", {})
+    excluded_cols = frozenset(excluded_invalid.keys()) | frozenset(excluded_failed.keys())
+    expected_runs = expected_total_runs(proto)
 
     results: dict[str, dict[str, Any]] = {}
 
@@ -728,25 +787,26 @@ def run_phase_e(
     s8_ach = (val8_df["payment_format"].astype(str) == "ACH").to_numpy(dtype=float)
     _save_and_record("arm_a:ach_only_rule", ["payment_format==ACH"], s7_ach, s8_ach)
 
-    # Arm B (PRIMARY, without payment_format) — 12 runs
+    # Arm B (PRIMARY, without payment_format)
     for suffix, cols in build_ablation_feature_sets(proto["feature_sets"]["non_graph_baseline_no_format"], graph_units):
-        _check_feature_list(cols, allow_payment_format=False)
+        _check_feature_list(cols, allow_payment_format=False, excluded_cols=excluded_cols)
         clf = lgb.LGBMClassifier(**params)
         clf.fit(train_df[cols], y_train)
         s7 = clf.predict_proba(val7_df[cols])[:, 1]
         s8 = clf.predict_proba(val8_df[cols])[:, 1]
         _save_and_record(f"arm_b:{suffix}", cols, s7, s8)
 
-    # Arm C (shortcut comparison, with payment_format) — 12 runs
+    # Arm C (shortcut comparison, with payment_format)
     for suffix, cols in build_ablation_feature_sets(proto["feature_sets"]["non_graph_baseline_with_format"], graph_units):
-        _check_feature_list(cols, allow_payment_format=True)
+        _check_feature_list(cols, allow_payment_format=True, excluded_cols=excluded_cols)
         clf = lgb.LGBMClassifier(**params)
         clf.fit(train_df[cols], y_train)
         s7 = clf.predict_proba(val7_df[cols])[:, 1]
         s8 = clf.predict_proba(val8_df[cols])[:, 1]
         _save_and_record(f"arm_c:{suffix}", cols, s7, s8)
 
-    assert len(results) == 25, f"Expected 25 runs, got {len(results)}"
+    if len(results) != expected_runs:
+        raise ProtocolError(f"Expected {expected_runs} runs from protocol, got {len(results)}")
 
     retention_arm_b = _evaluate_retention(results, "arm_b", graph_units, proto["keep_rule"])
     retention_arm_c = _evaluate_retention(results, "arm_c", graph_units, proto["keep_rule"])
@@ -755,19 +815,22 @@ def run_phase_e(
         "protocol_version": proto["protocol_version"],
         "protocol_sha256": proto["protocol_sha256"],
         "executed_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "primary_arm": "arm_b (payment-format-free)",
+        "primary_arm": PRIMARY_ARM_LABEL,
         "total_runs": len(results),
         "hyperparams_used": params,
         "package_versions": _package_versions(),
         "data_meta": data_meta,
         "retention_rule": "retain iff passes add_one OR remove_one; record which test(s) passed",
+        "excluded_for_invalid_evidence": excluded_invalid,
+        "excluded_failed_phase_d": excluded_failed,
         "primary_retention_arm_b": retention_arm_b,
         "comparison_retention_arm_c": retention_arm_c,
         "pre_run_flags": [
-            "same_curr_ratio_in_50_125 resolved to NaN (never 0) for missing earlier same-currency inflow; inflows keyed on (receiver, receiving_currency) -> amount_received.",
+            "same_curr_ratio_in_50_125 excluded (excluded_for_invalid_evidence) due to paid-side incoming-flow key bug in Phase D; NOT tested and ineffective.",
             "Sep 9+ test data never loaded.",
         ],
     }
+    validate_manifest(manifest, proto)
 
     (out_path / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (out_path / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
@@ -776,7 +839,7 @@ def run_phase_e(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run the 25 frozen Phase E comparisons (DO NOT run on IBM data without approval)."
+        description="Run the frozen Phase E comparisons (DO NOT run on IBM data without approval)."
     )
     parser.add_argument("data_dir", type=Path, help="Local HI-Small directory.")
     parser.add_argument(
@@ -788,7 +851,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path("local_data/phase_e_runs/run_v2"),
+        default=Path("local_data/phase_e_runs/run_v2_1"),
         help="Output directory under ignored local_data/.",
     )
     args = parser.parse_args(argv)

@@ -12,11 +12,13 @@ from data_tools.phase_e_runner import (
     PATTERNS_FILE,
     ProtocolError,
     TRANS_FILE,
+    _check_feature_list,
     _evaluate_retention,
-    build_ablation_feature_sets,
     build_feature_splits,
+    expected_total_runs,
     load_and_verify_protocol,
     run_phase_e,
+    validate_manifest,
 )
 
 PROTO_PATH = (
@@ -83,7 +85,7 @@ def _require_proto() -> Path:
     return PROTO_PATH
 
 
-def test_date_isolation_nan_missing_and_cross_currency_inflow(tmp_path: Path):
+def test_date_isolation_nan_missing_and_excluded_feature_absent(tmp_path: Path):
     proto = load_and_verify_protocol(_require_proto())
     data_dir = _make_synthetic_dataset(tmp_path / "fx")
     dfs, meta = build_feature_splits(data_dir, proto)
@@ -97,20 +99,29 @@ def test_date_isolation_nan_missing_and_cross_currency_inflow(tmp_path: Path):
     assert meta["rows_seen_le_sep8"] == 15
 
     tr = dfs["train"]
-    # Z1 row has no earlier receipt -> NaN for BOTH interval & same_curr_ratio (never 0!)
+    # Invalid-evidence feature must NOT be emitted
+    assert "same_curr_ratio_in_50_125" not in tr.columns
+    assert "same_curr_ratio_in_50_125" not in dfs["val_sep7"].columns
+    assert "same_curr_ratio_in_50_125" not in dfs["val_sep8"].columns
+
+    # Z1 row has no earlier receipt -> NaN for interval (never 0!)
     z1_row = tr.loc[(tr["payment_currency"] == "Rupee")].iloc[0]
     assert z1_row["no_earlier_receipt"] == 1
     assert math.isnan(z1_row["recv_to_fwd_interval_min"])
-    assert math.isnan(z1_row["same_curr_ratio_in_50_125"])
 
-    # C1 Euro row at 11:00 must see Sep 1 Euro RECEIVED=90.00 -> ratio=1.0 -> 1.0!
+    # C1 Euro row at 11:00 still sees Sep 1 earlier inflow time (no_earlier_receipt == 0)
     c1_row = tr.loc[(tr["payment_currency"] == "Euro") & (tr["hour_of_day"] == 11)].iloc[0]
     assert c1_row["no_earlier_receipt"] == 0
-    assert c1_row["same_curr_ratio_in_50_125"] == 1.0
+    assert c1_row["recv_to_fwd_interval_min"] > 0
 
     # Val Sep 7 exact duplicate flagged for sensitivity check; pattern assigned count = 1
     assert int(dfs["val_sep7"]["_is_exact_dup"].sum()) == 1
     assert int(dfs["val_sep7"]["_in_pattern"].sum()) == 1
+
+
+def test_excluded_invalid_evidence_feature_is_rejected_by_guard():
+    with pytest.raises(ProtocolError, match="same_curr_ratio_in_50_125"):
+        _check_feature_list(["amount_paid", "same_curr_ratio_in_50_125"], allow_payment_format=True)
 
 
 def test_unknown_currency_and_protocol_mismatch_stop_loudly(tmp_path: Path):
@@ -134,11 +145,14 @@ def test_runner_refuses_output_outside_local_data(tmp_path: Path):
         run_phase_e(data_dir, _require_proto(), tmp_path / "outside")
 
 
-def test_runner_all_25_comparisons_deterministic_and_artifacts_complete(tmp_path: Path):
+def test_runner_all_21_comparisons_deterministic_and_artifacts_complete(tmp_path: Path):
     proto_path = _require_proto()
+    proto = load_and_verify_protocol(proto_path)
+    expected_runs = expected_total_runs(proto)
+    assert expected_runs == 21
     data_dir = _make_synthetic_dataset(tmp_path / "fx")
     smoke_params = {
-        **load_and_verify_protocol(proto_path)["hyperparams"],
+        **proto["hyperparams"],
         "n_estimators": 5,
         "min_child_samples": 2,
         "n_jobs": 1,
@@ -153,19 +167,30 @@ def test_runner_all_25_comparisons_deterministic_and_artifacts_complete(tmp_path
         data_dir, proto_path, out_b, hyperparams_override=smoke_params, _allow_external_out_dir_for_tests=True
     )
 
-    # Exact 25 runs: 1 ACH-only + 12 Arm B + 12 Arm C
-    assert len(res_a["results"]) == 25
-    assert res_a["manifest"]["total_runs"] == 25
+    # Exact run count derived from frozen protocol: 1 ACH-only + 10 Arm B + 10 Arm C = 21
+    assert len(res_a["results"]) == expected_runs
+    assert res_a["manifest"]["total_runs"] == expected_runs
     assert "arm_b" in res_a["manifest"]["primary_arm"]
+    assert "same_curr_ratio_in_50_125" in res_a["manifest"]["excluded_for_invalid_evidence"]
+    validate_manifest(res_a["manifest"], proto)
+
+    # No run includes excluded invalid-evidence feature
+    for run_name, entry in res_a["results"].items():
+        assert "same_curr_ratio_in_50_125" not in entry["features"], run_name
 
     # Artifact completeness & privacy
     assert (out_a / "manifest.json").is_file()
     assert (out_a / "results.json").is_file()
     score_files = list((out_a / "scores").glob("*.npz"))
-    assert len(score_files) == 25
+    assert len(score_files) == expected_runs
     for forbidden in ("A1", "B1", "C1", "D1", "Z1"):
         assert forbidden not in (out_a / "manifest.json").read_text(encoding="utf-8")
         assert forbidden not in (out_a / "results.json").read_text(encoding="utf-8")
+
+    # Manifest validation catches run-count drift
+    bad_manifest = {**res_a["manifest"], "total_runs": 25}
+    with pytest.raises(ProtocolError, match="total_runs"):
+        validate_manifest(bad_manifest, proto)
 
     # Deterministic scores & metrics across two runs
     assert json.dumps(res_a["results"], sort_keys=True) == json.dumps(res_b["results"], sort_keys=True)
@@ -177,17 +202,13 @@ def test_runner_all_25_comparisons_deterministic_and_artifacts_complete(tmp_path
             np.load(sf)["sep8_scores"], np.load(out_b / "scores" / sf.name)["sep8_scores"]
         )
 
-    # Atomic interval unit check
-    assert "arm_b:add_one:interval_unit" in res_a["results"]
-    assert res_a["results"]["arm_b:remove_one:interval_unit"]["features"] == [
-        "amount_paid",
-        "payment_currency",
-        "hour_of_day",
-        "reverse_edge_prior_24h",
-        "new_receiver_edge",
-        "sender_in_to_out_ratio_6h",
-        "same_curr_ratio_in_50_125",
+    # Atomic interval unit check derived directly from protocol
+    interval_cols = proto["feature_sets"]["graph_candidate_units"]["interval_unit"]
+    expected_without_interval = [
+        c for c in proto["feature_sets"]["full_model_no_format"] if c not in interval_cols
     ]
+    assert "arm_b:add_one:interval_unit" in res_a["results"]
+    assert res_a["results"]["arm_b:remove_one:interval_unit"]["features"] == expected_without_interval
 
 
 def test_retention_rule_or_logic_and_remove_one_daily_delta():
