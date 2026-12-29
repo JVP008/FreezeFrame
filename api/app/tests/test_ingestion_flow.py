@@ -78,6 +78,67 @@ def test_failed_batch_records_metadata_only(db):
         assert db.get_transfers(run_id) == []
 
 
+def test_conflicting_transfer_amount_rejects_entire_upload(db):
+    other_valid = b"004,005,006,2026-01-01T09:02:00Z,700000,INR,2026-01-01T09:02:00Z\n"
+    conflicting_amount = ROW.replace(b"600000", b"650000") + BASE
+    with TestClient(app) as client:
+        response = upload(client, HEADER + ROW + BASE + conflicting_amount + other_valid)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "conflicting_transfer_id"
+        assert error["errors"][0]["field"] == "transfer_id"
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
+
+
+def test_negative_amount_rejects_entire_upload(db):
+    valid = b"004,005,006,2026-01-01T09:02:00Z,700000,INR,2026-01-01T09:02:00Z\n"
+    negative = b"007,008,009,2026-01-01T09:03:00Z,-1,INR,2026-01-01T09:03:00Z\n"
+    with TestClient(app) as client:
+        response = upload(client, HEADER + valid + negative)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "invalid_amount"
+        assert error["errors"][0]["field"] == "amount_paise"
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
+
+
+def test_missing_required_currency_column_rejects_entire_upload(db):
+    header_without_currency = b"transfer_id,sender_id,receiver_id,occurred_at,amount_paise,observed_at\n"
+    rows = (
+        b"001,002,003,2026-01-01T09:00:00Z,600000," + BASE
+        + b"004,005,006,2026-01-01T09:02:00Z,700000,2026-01-01T09:02:00Z\n"
+    )
+    with TestClient(app) as client:
+        response = upload(client, header_without_currency + rows)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "missing_required_columns"
+        assert error["errors"][0]["field"] == "header"
+        assert "currency" in error["errors"][0]["message"]
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
+
+
 def test_late_observation_window_and_db_constraint(db):
     with TestClient(app) as client:
         run = upload(client, HEADER + ROW + LATE).json()
