@@ -519,6 +519,82 @@ def test_validator_optional_observed_at_duplicates_and_bad_rows(tmp_path: Path):
     assert (5, "row") in fields
 
 
+def test_validator_deduplicates_exact_duplicate_rows(tmp_path: Path):
+    csv_file = _write_raw(
+        tmp_path / "exact_duplicates.csv",
+        HDR
+        + "T01,A,B,2026-01-01T09:00:00Z,50000,INR,2026-01-01T09:00:00Z\n"
+        + "T01,A,B,2026-01-01T09:00:00Z,50000,INR,2026-01-01T09:00:00Z\n",
+    )
+
+    result = validate_csv(csv_file)
+
+    assert result.valid is True
+    assert result.accepted_count == 1
+    assert result.duplicate_count == 1
+    assert result.rejected_count == 0
+    assert result.total_amount_paise == 50000
+    assert [row.transfer_id for row in result.rows] == ["T01"]
+    assert result.errors == []
+
+
+def test_validator_rejects_same_transfer_id_with_different_amount(tmp_path: Path):
+    csv_file = _write_raw(
+        tmp_path / "conflicting_amount.csv",
+        HDR
+        + "T01,A,B,2026-01-01T09:00:00Z,50000,INR,2026-01-01T09:00:00Z\n"
+        + "T01,A,B,2026-01-01T09:00:00Z,60000,INR,2026-01-01T09:00:00Z\n",
+    )
+
+    result = validate_csv(csv_file)
+
+    assert result.valid is False
+    assert result.accepted_count == 0
+    assert result.rejected_count == 1
+    assert result.rows == []
+    assert result.total_amount_paise == 0
+    assert len(result.errors) == 1
+    assert (result.errors[0].row_number, result.errors[0].field) == (3, "transfer_id")
+    assert "conflicting duplicate" in result.errors[0].message
+    assert result.errors[0].transfer_id == "T01"
+
+
+def test_validator_rejects_negative_amount_with_row_error(tmp_path: Path):
+    csv_file = _write_raw(
+        tmp_path / "negative_amount.csv",
+        HDR + "T01,A,B,2026-01-01T09:00:00Z,-100,INR,2026-01-01T09:00:00Z\n",
+    )
+
+    result = validate_csv(csv_file)
+
+    assert result.valid is False
+    assert result.accepted_count == 0
+    assert result.rejected_count == 1
+    assert len(result.errors) == 1
+    error = result.errors[0]
+    assert (error.row_number, error.field, error.transfer_id) == (2, "amount_paise", "T01")
+    assert "positive integer" in error.message
+
+
+def test_validator_rejects_missing_required_column(tmp_path: Path):
+    csv_file = _write_raw(
+        tmp_path / "missing_currency.csv",
+        "transfer_id,sender_id,receiver_id,occurred_at,amount_paise,observed_at\n"
+        + "T01,A,B,2026-01-01T09:00:00Z,50000,2026-01-01T09:00:00Z\n",
+    )
+
+    result = validate_csv(csv_file)
+
+    assert result.valid is False
+    assert result.accepted_count == 0
+    assert result.rejected_count == 0
+    assert result.rows == []
+    assert len(result.errors) == 1
+    error = result.errors[0]
+    assert (error.row_number, error.field) == (1, "header")
+    assert "missing required columns: currency" == error.message
+
+
 def test_validator_rejects_extra_label_column(tmp_path: Path):
     labeled = _write_raw(
         tmp_path / "labeled.csv",
