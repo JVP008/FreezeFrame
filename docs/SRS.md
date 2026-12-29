@@ -171,12 +171,12 @@ Use the prefix `/api/v1`. All run and case lookups check that the case belongs t
 | POST /runs | Multipart CSV or prepared IBM sample ID | 202 with run_id and processing status |
 | GET /runs/{run} | Run ID | Status, source, available times, accepted, duplicate and rejected counts, and errors |
 | GET /runs/{run}/cases | as_of, method and limit | Ranked case IDs, first alert times, reasons and coverage warnings |
-| GET /runs/{run}/cases/{case} | as_of and method | Nodes, directed transfers, original evidence IDs, later evidence, scores and cautions |
+| GET /runs/{run}/cases/{case} | as_of and method | Nodes, directed transfers, original evidence IDs, later evidence IDs with `later_evidence_visible_from` UTC timestamps, scores and cautions |
 | POST /runs/{run}/cases/{case}/reviews | as_of, decision and reason | Review ID tied to that snapshot |
 | GET /runs/{run}/cases/{case}/report | as_of, method and optional matching review ID | JSON download with source, visible evidence, model version, assumptions and decision |
 | POST /replay | Example ID, onward amount in paise and two hold times | Independent balances, disputed estimates and ranges, legitimate estimates, blocked events and warnings |
 | GET /evaluations | Evaluation ID or latest completed comparison | Source-specific metrics with numerator, denominator and exclusions |
 
-**Failures.** Use 422 for malformed inputs, 413 for oversized uploads, 404 for an unknown or not-yet-visible case and 409 for a run still processing or a mismatched review. Return a short message and a field or row reference when available. A missing ledger produces an explicit unavailable estimate with a reason. Zero is a valid amount and must remain distinct from missing evidence.
+**Failures.** Use 422 for malformed inputs, 413 for oversized uploads, 404 for an unknown or not-yet-visible case and 409 for a run still processing or a mismatched review. Return a short message and a field or row reference when available. `/api/v1/runs` returns the structured `ErrorResponse` envelope (`code`, `message`, `errors`, ...); investigation and replay routes return either `{"detail": "..."}` (business-rule errors) or `{"detail": [...]}` (request-validation errors). A missing ledger produces an explicit unavailable estimate with a reason. Zero is a valid amount and must remain distinct from missing evidence.
 
 **Local operation.** Bind both services to the demo machine. Use one configured API address and restrict local browser access to the dashboard origin. Bundle graph assets and use a local model. Record dependency versions and a tested start procedure. On the second laptop, disconnect the network and repeat the full demonstration.
