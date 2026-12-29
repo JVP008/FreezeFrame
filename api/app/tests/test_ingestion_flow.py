@@ -1,0 +1,149 @@
+"""Real FastAPI, multipart parser and DuckDB together on an isolated database."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+import os
+
+import duckdb
+from fastapi.testclient import TestClient
+import pytest
+
+from api.app.main import ROOT, app, database
+from api.shared.constants import MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BYTES
+from api.storage import DuckDBStore
+
+RUNS = "/api/v1/runs"
+SAMPLE = (ROOT / "contracts/transfers.csv").read_bytes()
+HEADER = b"transfer_id,sender_id,receiver_id,occurred_at,amount_paise,currency,observed_at\n"
+ROW = b"001,002,003,2026-01-01T09:00:00Z,600000,INR,"
+BASE = b"2026-01-01T09:00:00Z\n"
+LATE = b"2026-01-01T09:11:00Z\n"
+
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    monkeypatch.setenv("FREEZEFRAME_DB", str(tmp_path / "runs.duckdb"))
+    return DuckDBStore(database())
+
+
+def upload(client, body):
+    return client.post(RUNS, files={"file": ("input.csv", body, "text/csv")})
+
+
+def test_concurrent_uploads_and_demo_survive_restart(db):
+    with TestClient(app) as client, duckdb.connect(str(database())) as connection:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            requests = [pool.submit(upload, client, SAMPLE) for _ in range(2)]
+            assert client.get("/health").json()["sample_rows"] == 8
+            assert client.get(RUNS + "/demo/cases/case-01").status_code == 200
+            responses = [future.result() for future in requests]
+        assert all(r.status_code == 202 for r in responses)
+        ids = {r.json()["run_id"] for r in responses}
+        assert len(ids) == 2
+        assert connection.execute("SELECT COUNT(*) FROM transfers").fetchone() == (16,)
+    with TestClient(app) as client:
+        for run_id in ids:
+            report = client.get(f"{RUNS}/{run_id}").json()
+            assert report["status"] == "ready"
+            assert report["counts"]["persisted_rows"] == len(db.get_transfers(run_id)) == 8
+
+
+@pytest.mark.parametrize("rows", [(ROW + b"\n", ROW + BASE), (ROW + BASE, ROW + b"\n")])
+def test_observation_provenance_does_not_duplicate_money(db, rows):
+    with TestClient(app) as client:
+        response = upload(client, HEADER + b"".join(rows))
+    assert response.status_code == 202
+    run = response.json()
+    assert run["counts"]["duplicate_rows"] == 1
+    assert run["assumptions"]
+    payment, = db.get_transfers(run["run_id"])
+    assert payment.sender_id == "002" and payment.paid_minor == 600000
+    assert payment.observed_at_assumed is False
+    assert payment.source_row_id == ("row:2" if rows[0] == ROW + BASE else "row:3")
+
+
+def test_failed_batch_records_metadata_only(db):
+    with TestClient(app) as client:
+        result = upload(client, HEADER + ROW + BASE + ROW + LATE)
+        assert result.status_code == 422
+        error = result.json()
+        assert error["errors"][0]["code"] == "conflicting_transfer_id"
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+        assert detail["status"] == "failed"
+        assert detail["counts"] == error["counts"] == {
+            "received_rows": 2, "valid_rows": 1, "duplicate_rows": 0,
+            "rejected_rows": 1, "persisted_rows": 0, "accepted_rows": 0,
+        }
+        assert db.get_transfers(run_id) == []
+
+
+def test_late_observation_window_and_db_constraint(db):
+    with TestClient(app) as client:
+        run = upload(client, HEADER + ROW + LATE).json()
+    end = datetime.fromisoformat(run["window_end"])
+    assert end == datetime.fromisoformat(LATE.decode().strip())
+    assert db.get_transfers(run["run_id"], as_of=end.replace(minute=8)) == []
+    assert len(db.get_transfers(run["run_id"], as_of=end)) == 1
+    with duckdb.connect(str(database())) as conn, pytest.raises(duckdb.ConstraintException):
+        conn.execute("UPDATE transfers SET available_at = occurred_at")
+
+
+def test_cors_and_file_limit(db):
+    origin = os.getenv("WEB_ORIGIN", "http://127.0.0.1:3000")
+    with TestClient(app) as client:
+        headers = {"origin": origin, "access-control-request-method": "POST"}
+        assert client.options(RUNS, headers=headers).status_code == 200
+        assert client.options(RUNS, headers={**headers, "origin": "https://other.invalid"}).status_code == 400
+        payload = HEADER + ROW + BASE
+        lines, spaces = divmod(MAX_UPLOAD_BYTES - len(payload), 1024)
+        payload += (b" " * 1023 + b"\n") * lines + b" " * spaces
+        assert upload(client, payload).status_code == 202
+        assert upload(client, payload + b"x").status_code == 413
+        assert len(db.list_runs()) == 1
+
+
+def test_body_cap_before_multipart_parser(db):
+    with TestClient(app) as client:
+        headers = {"content-type": "multipart/form-data", "content-length": str(MAX_REQUEST_BODY_BYTES + 1)}
+        assert client.post(RUNS, content=b"x", headers=headers).status_code == 413
+        headers.pop("content-length")
+        data = (b"x" * n for n in (MAX_REQUEST_BODY_BYTES, 1))
+        response = client.post(RUNS, content=data, headers=headers)
+        assert response.status_code == 413
+        assert response.json()["code"] == "payload_too_large"
+        assert db.list_runs() == []
+
+
+@pytest.mark.parametrize("data, code", [
+    (HEADER.rstrip() + b",TRANSFER_ID\n", "duplicate_header"),
+    (HEADER + ROW.replace(b"INR", b"secret-unsupported-value") + BASE, "unsupported_currency"),
+    (HEADER + ROW.replace(b"2026-01-01T09:00:00Z", b"0001-01-01T00:00:00+01:00") + BASE, "invalid_timestamp"),
+])
+def test_invalid_inputs_do_not_leak_or_crash(db, data, code):
+    with TestClient(app) as client:
+        response = upload(client, data)
+        assert response.status_code == 422
+        assert response.json()["errors"][0]["code"] == code
+        assert "secret-unsupported-value" not in response.text
+        assert db.get_transfers(response.json()["run_id"]) == []
+
+
+def test_envelope_for_missing_file_and_invalid_run_id(db):
+    with TestClient(app) as client:
+        for response, field in ((client.post(RUNS), "file"), (client.get(RUNS + "/bad!"), "run_id")):
+            assert response.status_code == 422
+            assert response.json()["errors"][0]["field"] == field
+        assert not db.list_runs()
+
+
+def test_sample_file_plus_duplicate_and_unknown_columns(db):
+    lines = SAMPLE.decode().splitlines()
+    rows = [lines[0] + ",label"] + [line + ",hidden-target" for line in lines[1:] + [lines[1]]]
+    with TestClient(app) as client:
+        response = upload(client, "\n".join(rows).encode())
+        assert response.status_code == 202
+        report = response.json()
+        assert report["counts"]["duplicate_rows"] == 1
+        assert report["counts"]["persisted_rows"] == 8
+        assert report["warnings"] and "hidden-target" not in response.text
+        assert len(db.get_transfers(report["run_id"])) == 8

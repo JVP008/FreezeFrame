@@ -1,0 +1,1538 @@
+{
+  "generated_from": "FreezeFrame FastAPI TestClient (real routes + DuckDB + contracts/transfers.csv)",
+  "api_prefix": "/api/v1",
+  "not_implemented": [
+    "GET /api/v1/evaluations (depends on Anuja evaluation/ and Jayesh trained model)",
+    "IBM AMLworld import adapter on POST /api/v1/runs (depends on Charu data_tools/)",
+    "Trained LightGBM ranker, Louvain communities, >2-hop traversal, risk propagation (Jayesh api/detection/ & api/model/)"
+  ],
+  "endpoints": {
+    "GET /health": {
+      "status_code": 200,
+      "response": {
+        "status": "ok",
+        "sample_rows": 8
+      }
+    },
+    "GET /api/v1/runs/demo/cases/case-01": {
+      "status_code": 200,
+      "query": {
+        "as_of": "2026-01-01T09:08:00Z",
+        "method": "sample_rules"
+      },
+      "response": {
+        "run_id": "demo",
+        "case_id": "case-01",
+        "source": "synthetic sample",
+        "as_of": "2026-01-01T09:08:00Z",
+        "first_alert_at": "2026-01-01T09:08:00Z",
+        "method": "sample_rules",
+        "anchor_accounts": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          {
+            "id": "P1"
+          },
+          {
+            "id": "P2"
+          },
+          {
+            "id": "P3"
+          },
+          {
+            "id": "P4"
+          },
+          {
+            "id": "A"
+          },
+          {
+            "id": "B"
+          },
+          {
+            "id": "C"
+          }
+        ],
+        "transfers": [
+          {
+            "transfer_id": "T01",
+            "sender_id": "P1",
+            "receiver_id": "A",
+            "occurred_at": "2026-01-01T09:00:00Z",
+            "amount_paise": 250000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:00:00Z"
+          },
+          {
+            "transfer_id": "T02",
+            "sender_id": "P2",
+            "receiver_id": "A",
+            "occurred_at": "2026-01-01T09:00:00Z",
+            "amount_paise": 250000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:00:00Z"
+          },
+          {
+            "transfer_id": "T03",
+            "sender_id": "P3",
+            "receiver_id": "A",
+            "occurred_at": "2026-01-01T09:00:00Z",
+            "amount_paise": 250000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:00:00Z"
+          },
+          {
+            "transfer_id": "T04",
+            "sender_id": "P4",
+            "receiver_id": "A",
+            "occurred_at": "2026-01-01T09:00:00Z",
+            "amount_paise": 250000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:00:00Z"
+          },
+          {
+            "transfer_id": "T05",
+            "sender_id": "A",
+            "receiver_id": "B",
+            "occurred_at": "2026-01-01T09:03:00Z",
+            "amount_paise": 900000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:03:00Z"
+          },
+          {
+            "transfer_id": "T06",
+            "sender_id": "B",
+            "receiver_id": "C",
+            "occurred_at": "2026-01-01T09:08:00Z",
+            "amount_paise": 600000,
+            "currency": "INR",
+            "observed_at": "2026-01-01T09:08:00Z"
+          }
+        ],
+        "evidence_ids": [
+          "T01",
+          "T02",
+          "T03",
+          "T04",
+          "T05",
+          "T06"
+        ],
+        "later_evidence_ids": [],
+        "reasons": [
+          "Four payers funded A. A sent money to B, which forwarded part to C within five minutes."
+        ],
+        "cautions": [
+          "A merchant settlement could look similar. Review the source transfers."
+        ]
+      }
+    },
+    "POST /api/v1/runs": {
+      "content_type": "multipart/form-data",
+      "form_field": "file",
+      "status_code": 202,
+      "response": {
+        "run_id": "run-d47a7a4652d6",
+        "source": "custom_csv",
+        "source_name": "transfers.csv",
+        "schema_version": "ingestion-v1",
+        "status": "ready",
+        "file_sha256": "94bef0c36b9c6fd511a65fd055b543ef3aba7e9c0ed06e5ffd698ed1201dbb12",
+        "created_at": "2026-12-29T18:01:01.328493Z",
+        "updated_at": "2026-12-29T18:01:01.328493Z",
+        "window_start": "2026-01-01T09:00:00Z",
+        "window_end": "2026-01-01T09:12:00Z",
+        "counts": {
+          "received_rows": 8,
+          "valid_rows": 8,
+          "duplicate_rows": 0,
+          "rejected_rows": 0,
+          "persisted_rows": 8,
+          "accepted_rows": 8
+        },
+        "assumptions": [],
+        "warnings": [],
+        "errors": [],
+        "total_error_count": 0,
+        "errors_truncated": false
+      },
+      "error_422_example": {
+        "status_code": 422,
+        "response": {
+          "code": "validation_failed",
+          "message": "CSV upload failed validation and no transfers were persisted.",
+          "run_id": "run-78422adac452",
+          "status": "failed",
+          "counts": {
+            "received_rows": 1,
+            "valid_rows": 0,
+            "duplicate_rows": 0,
+            "rejected_rows": 1,
+            "persisted_rows": 0,
+            "accepted_rows": 0
+          },
+          "warnings": [],
+          "errors": [
+            {
+              "row": 2,
+              "field": "amount_paise",
+              "code": "invalid_amount",
+              "message": "Amount must be a positive integer in paise (digits only).",
+              "transfer_id": "T1"
+            }
+          ],
+          "total_error_count": 1,
+          "errors_truncated": false
+        }
+      }
+    },
+    "GET /api/v1/runs/{run_id}": {
+      "path_params": {
+        "run_id": "run-d47a7a4652d6"
+      },
+      "status_code": 200,
+      "response": {
+        "run_id": "run-d47a7a4652d6",
+        "source": "custom_csv",
+        "source_name": "transfers.csv",
+        "schema_version": "ingestion-v1",
+        "status": "ready",
+        "file_sha256": "94bef0c36b9c6fd511a65fd055b543ef3aba7e9c0ed06e5ffd698ed1201dbb12",
+        "created_at": "2026-12-29T18:01:01.328493Z",
+        "updated_at": "2026-12-29T18:01:01.328493Z",
+        "window_start": "2026-01-01T09:00:00Z",
+        "window_end": "2026-01-01T09:12:00Z",
+        "counts": {
+          "received_rows": 8,
+          "valid_rows": 8,
+          "duplicate_rows": 0,
+          "rejected_rows": 0,
+          "persisted_rows": 8,
+          "accepted_rows": 8
+        },
+        "assumptions": [],
+        "warnings": [],
+        "errors": [],
+        "total_error_count": 0,
+        "errors_truncated": false
+      }
+    },
+    "GET /api/v1/runs/{run_id}/cases": {
+      "path_params": {
+        "run_id": "run-d47a7a4652d6"
+      },
+      "query": {
+        "as_of": "2026-01-01T09:08:00Z",
+        "method": "rules",
+        "limit": 5
+      },
+      "status_code": 200,
+      "response": {
+        "run_id": "run-d47a7a4652d6",
+        "as_of": "2026-01-01T09:08:00Z",
+        "method": "rules",
+        "requested_method": "rules",
+        "model_version": "relay-rules-v1",
+        "source": "custom_csv",
+        "warnings": [
+          "Rules only. A merchant settlement can resemble a relay. Check source payments."
+        ],
+        "cases": [
+          {
+            "case_id": "relay-f0ae791e36b4f80b1dbb9058",
+            "rank": 1,
+            "score": 1,
+            "anchor_accounts": [
+              "A",
+              "B"
+            ],
+            "first_alert_at": "2026-01-01T09:08:00Z",
+            "first_reasons": [
+              "A forwarded 90% of recent credits via T05 (900000 paise).",
+              "B forwarded 66% of recent credits via T06 (600000 paise)."
+            ],
+            "later_reasons": [],
+            "reasons": [
+              "A forwarded 90% of recent credits via T05 (900000 paise).",
+              "B forwarded 66% of recent credits via T06 (600000 paise)."
+            ]
+          }
+        ],
+        "total": 1
+      },
+      "model_fallback_example": {
+        "query": {
+          "as_of": "2026-01-01T09:08:00Z",
+          "method": "model"
+        },
+        "status_code": 200,
+        "response": {
+          "run_id": "run-d47a7a4652d6",
+          "as_of": "2026-01-01T09:08:00Z",
+          "method": "rules",
+          "requested_method": "model",
+          "model_version": "relay-rules-v1",
+          "source": "custom_csv",
+          "warnings": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments.",
+            "Trained model unavailable. Ranked using relay rules."
+          ],
+          "cases": [
+            {
+              "case_id": "relay-f0ae791e36b4f80b1dbb9058",
+              "rank": 1,
+              "score": 1,
+              "anchor_accounts": [
+                "A",
+                "B"
+              ],
+              "first_alert_at": "2026-01-01T09:08:00Z",
+              "first_reasons": [
+                "A forwarded 90% of recent credits via T05 (900000 paise).",
+                "B forwarded 66% of recent credits via T06 (600000 paise)."
+              ],
+              "later_reasons": [],
+              "reasons": [
+                "A forwarded 90% of recent credits via T05 (900000 paise).",
+                "B forwarded 66% of recent credits via T06 (600000 paise)."
+              ]
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    "GET /api/v1/runs/{run_id}/cases/{case_id}": {
+      "path_params": {
+        "run_id": "run-d47a7a4652d6",
+        "case_id": "relay-f0ae791e36b4f80b1dbb9058"
+      },
+      "at_first_alert_0908": {
+        "query": {
+          "as_of": "2026-01-01T09:08:00Z",
+          "method": "rules"
+        },
+        "status_code": 200,
+        "response": {
+          "run_id": "run-d47a7a4652d6",
+          "as_of": "2026-01-01T09:08:00Z",
+          "method": "rules",
+          "requested_method": "rules",
+          "model_version": "relay-rules-v1",
+          "source": "custom_csv",
+          "warnings": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "case_id": "relay-f0ae791e36b4f80b1dbb9058",
+          "rank": 1,
+          "score": 1,
+          "anchor_accounts": [
+            "A",
+            "B"
+          ],
+          "first_alert_at": "2026-01-01T09:08:00Z",
+          "first_reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise)."
+          ],
+          "later_reasons": [],
+          "reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise)."
+          ],
+          "source_name": "transfers.csv",
+          "file_sha256": "94bef0c36b9c6fd511a65fd055b543ef3aba7e9c0ed06e5ffd698ed1201dbb12",
+          "schema_version": "ingestion-v1",
+          "nodes": [
+            {
+              "id": "A"
+            },
+            {
+              "id": "B"
+            },
+            {
+              "id": "C"
+            },
+            {
+              "id": "P1"
+            },
+            {
+              "id": "P2"
+            },
+            {
+              "id": "P3"
+            },
+            {
+              "id": "P4"
+            }
+          ],
+          "transfers": [
+            {
+              "transfer_id": "T01",
+              "sender_id": "P1",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:2",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T02",
+              "sender_id": "P2",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:3",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T03",
+              "sender_id": "P3",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:4",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T04",
+              "sender_id": "P4",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:5",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T05",
+              "sender_id": "A",
+              "receiver_id": "B",
+              "occurred_at": "2026-01-01T09:03:00Z",
+              "observed_at": "2026-01-01T09:03:00Z",
+              "available_at": "2026-01-01T09:03:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 900000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 900000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:6",
+              "amount_paise": 900000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T06",
+              "sender_id": "B",
+              "receiver_id": "C",
+              "occurred_at": "2026-01-01T09:08:00Z",
+              "observed_at": "2026-01-01T09:08:00Z",
+              "available_at": "2026-01-01T09:08:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 600000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 600000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:7",
+              "amount_paise": 600000,
+              "currency": "INR"
+            }
+          ],
+          "evidence_ids": [
+            "T01",
+            "T02",
+            "T03",
+            "T04",
+            "T05",
+            "T06"
+          ],
+          "later_evidence_ids": [],
+          "later_evidence_visible_from": {},
+          "cautions": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "assumptions": []
+        }
+      },
+      "with_later_loop_0910": {
+        "query": {
+          "as_of": "2026-01-01T09:10:00Z",
+          "method": "rules"
+        },
+        "status_code": 200,
+        "response": {
+          "run_id": "run-d47a7a4652d6",
+          "as_of": "2026-01-01T09:10:00Z",
+          "method": "rules",
+          "requested_method": "rules",
+          "model_version": "relay-rules-v1",
+          "source": "custom_csv",
+          "warnings": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "case_id": "relay-f0ae791e36b4f80b1dbb9058",
+          "rank": 1,
+          "score": 2,
+          "anchor_accounts": [
+            "A",
+            "B"
+          ],
+          "first_alert_at": "2026-01-01T09:08:00Z",
+          "first_reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise)."
+          ],
+          "later_reasons": [
+            "Ordered loop closed by T07 from C to A."
+          ],
+          "reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise).",
+            "Ordered loop closed by T07 from C to A."
+          ],
+          "source_name": "transfers.csv",
+          "file_sha256": "94bef0c36b9c6fd511a65fd055b543ef3aba7e9c0ed06e5ffd698ed1201dbb12",
+          "schema_version": "ingestion-v1",
+          "nodes": [
+            {
+              "id": "A"
+            },
+            {
+              "id": "B"
+            },
+            {
+              "id": "C"
+            },
+            {
+              "id": "P1"
+            },
+            {
+              "id": "P2"
+            },
+            {
+              "id": "P3"
+            },
+            {
+              "id": "P4"
+            }
+          ],
+          "transfers": [
+            {
+              "transfer_id": "T01",
+              "sender_id": "P1",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:2",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T02",
+              "sender_id": "P2",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:3",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T03",
+              "sender_id": "P3",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:4",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T04",
+              "sender_id": "P4",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:5",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T05",
+              "sender_id": "A",
+              "receiver_id": "B",
+              "occurred_at": "2026-01-01T09:03:00Z",
+              "observed_at": "2026-01-01T09:03:00Z",
+              "available_at": "2026-01-01T09:03:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 900000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 900000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:6",
+              "amount_paise": 900000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T06",
+              "sender_id": "B",
+              "receiver_id": "C",
+              "occurred_at": "2026-01-01T09:08:00Z",
+              "observed_at": "2026-01-01T09:08:00Z",
+              "available_at": "2026-01-01T09:08:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 600000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 600000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:7",
+              "amount_paise": 600000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T07",
+              "sender_id": "C",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:10:00Z",
+              "observed_at": "2026-01-01T09:10:00Z",
+              "available_at": "2026-01-01T09:10:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 100000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 100000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:8",
+              "amount_paise": 100000,
+              "currency": "INR"
+            }
+          ],
+          "evidence_ids": [
+            "T01",
+            "T02",
+            "T03",
+            "T04",
+            "T05",
+            "T06"
+          ],
+          "later_evidence_ids": [
+            "T07"
+          ],
+          "later_evidence_visible_from": {
+            "T07": "2026-01-01T09:10:00Z"
+          },
+          "cautions": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "assumptions": []
+        }
+      }
+    },
+    "POST /api/v1/runs/{run_id}/cases/{case_id}/reviews": {
+      "path_params": {
+        "run_id": "run-d47a7a4652d6",
+        "case_id": "relay-f0ae791e36b4f80b1dbb9058"
+      },
+      "request": {
+        "as_of": "2026-01-01T09:08:00Z",
+        "method": "rules",
+        "decision": "Needs context",
+        "reason": "Check merchant settlement records before escalating."
+      },
+      "status_code": 201,
+      "response": {
+        "review_id": "d8f34b8efcff495f84a4ebd7866cafd8",
+        "decision": "Needs context",
+        "reason": "Check merchant settlement records before escalating.",
+        "recorded_at": "2026-12-29T18:01:01.797127+00:00"
+      }
+    },
+    "GET /api/v1/runs/{run_id}/cases/{case_id}/report": {
+      "path_params": {
+        "run_id": "run-d47a7a4652d6",
+        "case_id": "relay-f0ae791e36b4f80b1dbb9058"
+      },
+      "query": {
+        "as_of": "2026-01-01T09:08:00Z",
+        "method": "rules",
+        "review_id": "d8f34b8efcff495f84a4ebd7866cafd8"
+      },
+      "status_code": 200,
+      "content_disposition": "attachment; filename=\"investigation.json\"",
+      "response": {
+        "format": "freezeframe-investigation-v1",
+        "case": {
+          "run_id": "run-d47a7a4652d6",
+          "as_of": "2026-01-01T09:08:00Z",
+          "method": "rules",
+          "requested_method": "rules",
+          "model_version": "relay-rules-v1",
+          "source": "custom_csv",
+          "warnings": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "case_id": "relay-f0ae791e36b4f80b1dbb9058",
+          "rank": 1,
+          "score": 1,
+          "anchor_accounts": [
+            "A",
+            "B"
+          ],
+          "first_alert_at": "2026-01-01T09:08:00Z",
+          "first_reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise)."
+          ],
+          "later_reasons": [],
+          "reasons": [
+            "A forwarded 90% of recent credits via T05 (900000 paise).",
+            "B forwarded 66% of recent credits via T06 (600000 paise)."
+          ],
+          "source_name": "transfers.csv",
+          "file_sha256": "94bef0c36b9c6fd511a65fd055b543ef3aba7e9c0ed06e5ffd698ed1201dbb12",
+          "schema_version": "ingestion-v1",
+          "nodes": [
+            {
+              "id": "A"
+            },
+            {
+              "id": "B"
+            },
+            {
+              "id": "C"
+            },
+            {
+              "id": "P1"
+            },
+            {
+              "id": "P2"
+            },
+            {
+              "id": "P3"
+            },
+            {
+              "id": "P4"
+            }
+          ],
+          "transfers": [
+            {
+              "transfer_id": "T01",
+              "sender_id": "P1",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:2",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T02",
+              "sender_id": "P2",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:3",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T03",
+              "sender_id": "P3",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:4",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T04",
+              "sender_id": "P4",
+              "receiver_id": "A",
+              "occurred_at": "2026-01-01T09:00:00Z",
+              "observed_at": "2026-01-01T09:00:00Z",
+              "available_at": "2026-01-01T09:00:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 250000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 250000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:5",
+              "amount_paise": 250000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T05",
+              "sender_id": "A",
+              "receiver_id": "B",
+              "occurred_at": "2026-01-01T09:03:00Z",
+              "observed_at": "2026-01-01T09:03:00Z",
+              "available_at": "2026-01-01T09:03:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 900000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 900000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:6",
+              "amount_paise": 900000,
+              "currency": "INR"
+            },
+            {
+              "transfer_id": "T06",
+              "sender_id": "B",
+              "receiver_id": "C",
+              "occurred_at": "2026-01-01T09:08:00Z",
+              "observed_at": "2026-01-01T09:08:00Z",
+              "available_at": "2026-01-01T09:08:00Z",
+              "observed_at_assumed": false,
+              "paid_minor": 600000,
+              "paid_currency": "INR",
+              "paid_currency_scale": 2,
+              "received_minor": 600000,
+              "received_currency": "INR",
+              "received_currency_scale": 2,
+              "paid_raw": null,
+              "received_raw": null,
+              "source_row_id": "row:7",
+              "amount_paise": 600000,
+              "currency": "INR"
+            }
+          ],
+          "evidence_ids": [
+            "T01",
+            "T02",
+            "T03",
+            "T04",
+            "T05",
+            "T06"
+          ],
+          "later_evidence_ids": [],
+          "later_evidence_visible_from": {},
+          "cautions": [
+            "Rules only. A merchant settlement can resemble a relay. Check source payments."
+          ],
+          "assumptions": []
+        },
+        "model_version": "relay-rules-v1",
+        "assumptions": [],
+        "review": {
+          "review_id": "d8f34b8efcff495f84a4ebd7866cafd8",
+          "decision": "Needs context",
+          "reason": "Check merchant settlement records before escalating.",
+          "recorded_at": "2026-12-29T18:01:01.797127+00:00"
+        }
+      },
+      "mismatch_409_example": {
+        "query": {
+          "as_of": "2026-01-01T09:10:00Z",
+          "method": "rules",
+          "review_id": "d8f34b8efcff495f84a4ebd7866cafd8"
+        },
+        "status_code": 409,
+        "response": {
+          "detail": "Review does not match this case, time, method or evidence."
+        }
+      }
+    },
+    "POST /api/v1/replay": {
+      "default_reset": {
+        "request": {},
+        "status_code": 200,
+        "response": {
+          "available": true,
+          "example_id": "dispute-v1",
+          "currency": "INR",
+          "onward_amount_paise": 600000,
+          "account": "B",
+          "complaint_at": "2026-01-01T09:04:00+00:00",
+          "end_at": "2026-01-01T09:13:00+00:00",
+          "disputed_ids": [
+            "T01",
+            "T02",
+            "T03",
+            "T04"
+          ],
+          "opening_paise": {
+            "A": 200000,
+            "B": 0,
+            "C": 0
+          },
+          "scenarios": [
+            {
+              "hold_at": "2026-01-01T09:05:00+00:00",
+              "balances_paise": {
+                "A": 300000,
+                "B": 900000,
+                "C": 0,
+                "X": 0
+              },
+              "total_paise": 1200000,
+              "disputed_paise": 750000,
+              "legitimate_paise": 150000,
+              "bounds_paise": [
+                700000,
+                900000
+              ],
+              "skipped": [
+                {
+                  "transfer_id": "T06",
+                  "reason": "outgoing_hold"
+                },
+                {
+                  "transfer_id": "T07",
+                  "reason": "insufficient_funds"
+                },
+                {
+                  "transfer_id": "T08",
+                  "reason": "insufficient_funds"
+                }
+              ],
+              "history": [
+                {
+                  "transfer_id": "T01",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 450000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T02",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 700000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T03",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 950000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T04",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 1200000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T05",
+                  "occurred_at": "2026-01-01T09:03:00+00:00",
+                  "amount_paise": 900000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T06",
+                  "occurred_at": "2026-01-01T09:08:00+00:00",
+                  "amount_paise": 600000,
+                  "skipped_reason": "outgoing_hold",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T07",
+                  "occurred_at": "2026-01-01T09:10:00+00:00",
+                  "amount_paise": 100000,
+                  "skipped_reason": "insufficient_funds",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T08",
+                  "occurred_at": "2026-01-01T09:12:00+00:00",
+                  "amount_paise": 500000,
+                  "skipped_reason": "insufficient_funds",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                }
+              ]
+            },
+            {
+              "hold_at": "2026-01-01T09:09:00+00:00",
+              "balances_paise": {
+                "A": 400000,
+                "B": 300000,
+                "C": 0,
+                "X": 500000
+              },
+              "total_paise": 1200000,
+              "disputed_paise": 250000,
+              "legitimate_paise": 50000,
+              "bounds_paise": [
+                100000,
+                300000
+              ],
+              "skipped": [],
+              "history": [
+                {
+                  "transfer_id": "T01",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 450000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T02",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 700000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T03",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 950000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T04",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 1200000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T05",
+                  "occurred_at": "2026-01-01T09:03:00+00:00",
+                  "amount_paise": 900000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T06",
+                  "occurred_at": "2026-01-01T09:08:00+00:00",
+                  "amount_paise": 600000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 300000,
+                    "C": 600000,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T07",
+                  "occurred_at": "2026-01-01T09:10:00+00:00",
+                  "amount_paise": 100000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 400000,
+                    "B": 300000,
+                    "C": 500000,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T08",
+                  "occurred_at": "2026-01-01T09:12:00+00:00",
+                  "amount_paise": 500000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 400000,
+                    "B": 300000,
+                    "C": 0,
+                    "X": 500000
+                  }
+                }
+              ]
+            }
+          ],
+          "disputed_difference_paise": 500000,
+          "legitimate_difference_paise": 100000,
+          "assumptions": [
+            "Fictional example. No actual hold or recovery.",
+            "Proportional mixing. B accepts credits. No fees, retries or other funds.",
+            "X is outside the tracked group. Bounds apply to B alone."
+          ]
+        }
+      },
+      "edited_7200_inr": {
+        "request": {
+          "example_id": "dispute-v1",
+          "onward_amount_paise": 720000,
+          "hold_times": [
+            "2026-01-01T09:05:00Z",
+            "2026-01-01T09:09:00Z"
+          ]
+        },
+        "status_code": 200,
+        "response": {
+          "available": true,
+          "example_id": "dispute-v1",
+          "currency": "INR",
+          "onward_amount_paise": 720000,
+          "account": "B",
+          "complaint_at": "2026-01-01T09:04:00+00:00",
+          "end_at": "2026-01-01T09:13:00+00:00",
+          "disputed_ids": [
+            "T01",
+            "T02",
+            "T03",
+            "T04"
+          ],
+          "opening_paise": {
+            "A": 200000,
+            "B": 0,
+            "C": 0
+          },
+          "scenarios": [
+            {
+              "hold_at": "2026-01-01T09:05:00+00:00",
+              "balances_paise": {
+                "A": 300000,
+                "B": 900000,
+                "C": 0,
+                "X": 0
+              },
+              "total_paise": 1200000,
+              "disputed_paise": 750000,
+              "legitimate_paise": 150000,
+              "bounds_paise": [
+                700000,
+                900000
+              ],
+              "skipped": [
+                {
+                  "transfer_id": "T06",
+                  "reason": "outgoing_hold"
+                },
+                {
+                  "transfer_id": "T07",
+                  "reason": "insufficient_funds"
+                },
+                {
+                  "transfer_id": "T08",
+                  "reason": "insufficient_funds"
+                }
+              ],
+              "history": [
+                {
+                  "transfer_id": "T01",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 450000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T02",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 700000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T03",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 950000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T04",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 1200000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T05",
+                  "occurred_at": "2026-01-01T09:03:00+00:00",
+                  "amount_paise": 900000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T06",
+                  "occurred_at": "2026-01-01T09:08:00+00:00",
+                  "amount_paise": 720000,
+                  "skipped_reason": "outgoing_hold",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T07",
+                  "occurred_at": "2026-01-01T09:10:00+00:00",
+                  "amount_paise": 100000,
+                  "skipped_reason": "insufficient_funds",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T08",
+                  "occurred_at": "2026-01-01T09:12:00+00:00",
+                  "amount_paise": 500000,
+                  "skipped_reason": "insufficient_funds",
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                }
+              ]
+            },
+            {
+              "hold_at": "2026-01-01T09:09:00+00:00",
+              "balances_paise": {
+                "A": 400000,
+                "B": 180000,
+                "C": 120000,
+                "X": 500000
+              },
+              "total_paise": 1200000,
+              "disputed_paise": 150000,
+              "legitimate_paise": 30000,
+              "bounds_paise": [
+                0,
+                180000
+              ],
+              "skipped": [],
+              "history": [
+                {
+                  "transfer_id": "T01",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 450000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T02",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 700000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T03",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 950000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T04",
+                  "occurred_at": "2026-01-01T09:00:00+00:00",
+                  "amount_paise": 250000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 1200000,
+                    "B": 0,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T05",
+                  "occurred_at": "2026-01-01T09:03:00+00:00",
+                  "amount_paise": 900000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 900000,
+                    "C": 0,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T06",
+                  "occurred_at": "2026-01-01T09:08:00+00:00",
+                  "amount_paise": 720000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 300000,
+                    "B": 180000,
+                    "C": 720000,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T07",
+                  "occurred_at": "2026-01-01T09:10:00+00:00",
+                  "amount_paise": 100000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 400000,
+                    "B": 180000,
+                    "C": 620000,
+                    "X": 0
+                  }
+                },
+                {
+                  "transfer_id": "T08",
+                  "occurred_at": "2026-01-01T09:12:00+00:00",
+                  "amount_paise": 500000,
+                  "skipped_reason": null,
+                  "balances_paise": {
+                    "A": 400000,
+                    "B": 180000,
+                    "C": 120000,
+                    "X": 500000
+                  }
+                }
+              ]
+            }
+          ],
+          "disputed_difference_paise": 600000,
+          "legitimate_difference_paise": 120000,
+          "assumptions": [
+            "Fictional example. No actual hold or recovery.",
+            "Proportional mixing. B accepts credits. No fees, retries or other funds.",
+            "X is outside the tracked group. Bounds apply to B alone."
+          ]
+        }
+      }
+    }
+  }
+}

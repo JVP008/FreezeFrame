@@ -1,0 +1,9 @@
+{
+  "example_id": "dispute-v1",
+  "currency": "INR",
+  "opening_paise": {"A": 200000, "B": 0, "C": 0},
+  "complaint_at": "2026-01-01T09:04:00Z",
+  "disputed_ids": ["T01", "T02", "T03", "T04"],
+  "expected_ids": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08"],
+  "end_at": "2026-01-01T09:13:00Z"
+}
