@@ -80,15 +80,6 @@ FEATURE_SPECS: dict[str, dict[str, str]] = {
         "expected_direction": "higher_in_laundering",
         "window": "latest non-self inflow strictly < m (any currency; elapsed time only)",
     },
-    "same_curr_ratio_in_50_125": {
-        "kind": "binary",
-        "formula": "1 if sender has earlier same-currency inflow (< m) AND 0.50 <= amt_paid / last_in_same_curr <= 1.25, else 0",
-        "numerator": "count of tx with same_curr_ratio_in_50_125 == 1",
-        "denominator": "all non-self tx in group",
-        "comparison_direction": "pos_prevalence / neg_matched_prevalence (>1 = higher in laundering)",
-        "expected_direction": "higher_in_laundering",
-        "window": "latest same-currency non-self inflow strictly < m (no FX conversion)",
-    },
     "sender_fanout_concentration_6h": {
         "kind": "continuous_active_only",
         "formula": "unique_receivers_6h(s) / out_tx_6h(s) in [m-360, m-1], defined when out_tx_6h(s) > 0",
@@ -341,8 +332,7 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
     # Read ONLY Sep 1-6 rows (Sep 1 = warm-up, Days 2-6 = evaluation).
     acct_to_id: dict[tuple[str, str], int] = {}
     minute_cache: dict[str, int] = {}
-    curr_to_id: dict[str, int] = {}
-    by_minute: dict[int, list[tuple[int, int, float, int, bool, bool, str, str, int]]] = defaultdict(list)
+    by_minute: dict[int, list[tuple[int, int, bool, bool, str, str, int]]] = defaultdict(list)
     minute_to_date: dict[int, str] = {}
 
     warmup_rows = 0
@@ -360,13 +350,6 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
         if i is None:
             i = len(acct_to_id)
             acct_to_id[k] = i
-        return i
-
-    def _cid(c: str) -> int:
-        i = curr_to_id.get(c)
-        if i is None:
-            i = len(curr_to_id)
-            curr_to_id[c] = i
         return i
 
     with trans_path.open("r", encoding="utf-8", newline="") as handle:
@@ -427,14 +410,14 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
                 minute_to_date[m_idx] = date_iso
 
             by_minute[m_idx].append(
-                (_aid(nfb, fa), _aid(ntb, ta), float(vp), _cid(curr_paid), is_l, fmt == "ACH", date_iso, pat_type, pat_block_id)
+                (_aid(nfb, fa), _aid(ntb, ta), is_l, fmt == "ACH", date_iso, pat_type, pat_block_id)
             )
 
     # -----------------------------------------------------------------------
     # Strictly earlier-minute causal replay (Sep 1 warms state; Sep 2-6 scored)
+    # Note: same_curr_ratio_in_50_125 is disabled (excluded_for_invalid_evidence).
     # -----------------------------------------------------------------------
     last_in_min: dict[int, int] = {}
-    last_in_amt_by_curr: dict[tuple[int, int], float] = {}
     in_history_6h: dict[int, deque[tuple[int, int]]] = defaultdict(deque)
     in_counts_6h: dict[int, Counter[int]] = defaultdict(Counter)
     out_history_6h: dict[int, deque[tuple[int, int]]] = defaultdict(deque)
@@ -502,7 +485,7 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
             d_bp = daily_bkt_pos[date_iso]
             d_bn = daily_bkt_neg[date_iso]
 
-            for sid, rid, amt_p, cid, is_l, is_ach, _, pat_type, pat_block_id in txs:
+            for sid, rid, is_l, is_ach, _, pat_type, pat_block_id in txs:
                 # Strictly past activity bucket available at scoring time!
                 bkt = _degree_bucket(prior_total_tx[sid])
                 o_t = overall_pos if is_l else overall_neg
@@ -551,11 +534,6 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
                     _record("no_earlier_receipt", 0.0, False)
                     _record("recv_to_fwd_interval_min", float(m - li))
 
-                # Same-currency amount ratio [0.50, 1.25] (no FX mixing)
-                last_same = last_in_amt_by_curr.get((sid, cid))
-                in_band = last_same is not None and last_same > 0 and (0.50 <= (amt_p / last_same) <= 1.25)
-                _record("same_curr_ratio_in_50_125", 1.0 if in_band else 0.0, in_band)
-
                 # 6h sliding fan-out / fan-in (active-window conditioned concentrations)
                 s_out_dq = out_history_6h.get(sid)
                 if s_out_dq:
@@ -587,9 +565,8 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
                 _record("sender_prior_total_tx_control", float(prior_total_tx[sid]))
 
         # Step 2: Update rolling state strictly AFTER all tx in minute m are scored
-        for sid, rid, amt_p, cid, _is_l, _is_ach, _, _, _ in txs:
+        for sid, rid, _is_l, _is_ach, _, _, _ in txs:
             last_in_min[rid] = m
-            last_in_amt_by_curr[(rid, cid)] = amt_p
             in_history_6h[rid].append((m, sid))
             in_counts_6h[rid][sid] += 1
             out_history_6h[sid].append((m, rid))
@@ -688,10 +665,19 @@ def run_phase_d_verify(data_dir: str | Path) -> dict[str, Any]:
             "by_payment_currency_days_2_6": curr_table,
             "limitations": [
                 "No FX conversion table exists; amounts across different currencies are never summed or compared.",
-                "same_curr_ratio_in_50_125 compares only against the sender's latest earlier same-currency inflow; currency mismatches yield 0.",
+                "same_curr_ratio_in_50_125 is disabled (excluded_for_invalid_evidence): earlier code keyed incoming-flow state on paid currency/amount instead of received currency/amount and mapped missing inflow to 0. NOT tested and ineffective.",
                 "recv_to_fwd_interval_min measures elapsed time across ANY currency and NEVER implies same-money or same-currency tracing.",
                 "is_cross_currency is prohibited per eval-protocol-v1 (0 laundering labels across cross-currency rows).",
             ],
+        },
+        "excluded_for_invalid_evidence": {
+            "same_curr_ratio_in_50_125": (
+                "Disabled: earlier implementation keyed incoming-flow state on "
+                "(receiver, paid_currency) -> amount_paid instead of "
+                "(receiver, receiving_currency) -> amount_received and mapped missing "
+                "prior same-currency inflow to 0. Excluded pending clean re-verification; "
+                "NOT tested and ineffective."
+            )
         },
         "features": features_report,
     }

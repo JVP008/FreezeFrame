@@ -252,7 +252,6 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
     acct_to_id: dict[tuple[str, str], int] = {}
     acct_key_raw_bank: dict[tuple[str, str], str] = {}
     tx_key_collapses = 0
-    curr_to_id: dict[str, int] = {}
 
     def _get_acct_id(norm_b: str, raw_a: str, raw_b: str) -> int:
         nonlocal tx_key_collapses
@@ -267,16 +266,9 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
             tx_key_collapses += 1
         return acct_to_id[k]
 
-    def _get_curr_id(c: str) -> int:
-        cid = curr_to_id.get(c)
-        if cid is None:
-            cid = len(curr_to_id)
-            curr_to_id[c] = cid
-        return cid
-
     # Group non-self training transactions strictly by occurred_minute (bucketed list).
-    # Compact tuple: (sender_id, recv_id, paid_float, curr_paid_id, is_laundering, is_ach)
-    by_minute: dict[int, list[tuple[int, int, float, int, bool, bool]]] = defaultdict(list)
+    # Compact tuple: (sender_id, recv_id, is_laundering, is_ach)
+    by_minute: dict[int, list[tuple[int, int, bool, bool]]] = defaultdict(list)
 
     # Account-level non-self degree & label accumulators
     acct_in_deg: Counter[int] = Counter()
@@ -341,12 +333,11 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
 
             sid = _get_acct_id(nfb, fa, fb)
             rid = _get_acct_id(ntb, ta, tb)
-            cid = _get_curr_id(curr_paid)
             m_idx = minute_cache.get(ts_raw)
             if m_idx is None:
                 m_idx = _to_minute_index(ts_raw)
                 minute_cache[ts_raw] = m_idx
-            by_minute[m_idx].append((sid, rid, float(vp), cid, is_l, fmt == "ACH"))
+            by_minute[m_idx].append((sid, rid, is_l, fmt == "ACH"))
 
             acct_out_deg[sid] += 1
             acct_in_deg[rid] += 1
@@ -364,7 +355,6 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
     # -----------------------------------------------------------------------
     # Per-account rolling state updated ONLY AFTER every tx in minute m is scored.
     last_in_min: dict[int, int] = {}
-    last_in_amt_by_curr: dict[tuple[int, int], float] = {}
     last_in_2hop_min: dict[int, int] = {}  # sender had an upstream node that itself had an inflow <= m-1
     in_history_6h: dict[int, deque[tuple[int, int]]] = defaultdict(deque)   # (min, sender_id)
     in_counts_6h: dict[int, Counter[int]] = defaultdict(Counter)
@@ -375,6 +365,7 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
     prior_total_tx: Counter[int] = Counter()  # sender prior total non-self tx
 
     # Feature accumulators: overall (laun vs legit) AND matched by sender_prior_total_tx bucket
+    # Note: same_curr_ratio_in_50_125 is disabled (excluded_for_invalid_evidence).
     FEATURE_NAMES = (
         "has_prior_inflow",
         "recv_to_fwd_interval_min",
@@ -382,7 +373,6 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
         "new_receiver_edge",
         "reverse_edge_prior_24h",
         "two_hop_chain_prior_24h",
-        "same_curr_ratio_in_50_125",
         "sender_unique_receivers_6h",
         "sender_fanout_concentration_6h",
         "receiver_unique_senders_6h",
@@ -414,7 +404,7 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
         cutoff_24h = m - 1440
 
         # ---- Step 1: SCORE every tx in minute m using strictly <= m-1 state ----
-        for sid, rid, amt_p, cid, is_l, is_ach in txs:
+        for sid, rid, is_l, is_ach in txs:
             p_tot = prior_total_tx[sid]
             bkt = _degree_bucket(p_tot)
             target = overall_pos if is_l else overall_neg
@@ -446,14 +436,6 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
             # 2-hop chain proxy: sender received from an account that had its own prior inflow within 24h
             h2_m = last_in_2hop_min.get(sid)
             has_2hop = 1.0 if (h2_m is not None and h2_m >= cutoff_24h) else 0.0
-
-            # Same-currency rapid-relay amount ratio [0.50, 1.25] (never mixes currencies!)
-            last_same_amt = last_in_amt_by_curr.get((sid, cid))
-            if last_same_amt is not None and last_same_amt > 0:
-                ratio = amt_p / last_same_amt
-                in_band = 1.0 if 0.50 <= ratio <= 1.25 else 0.0
-            else:
-                in_band = 0.0
 
             # 6h sliding fan-out / fan-in metrics (pruned strictly < m, O(1) unique count!)
             s_out_dq = out_history_6h.get(sid)
@@ -495,7 +477,6 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
                 "new_receiver_edge": is_new_edge,
                 "reverse_edge_prior_24h": has_rev_24h,
                 "two_hop_chain_prior_24h": has_2hop,
-                "same_curr_ratio_in_50_125": in_band,
                 "sender_unique_receivers_6h": float(s_uniq_recv),
                 "sender_fanout_concentration_6h": s_conc,
                 "receiver_unique_senders_6h": float(r_uniq_send),
@@ -509,12 +490,11 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
                 b_target[fn].add(v)
 
         # ---- Step 2: UPDATE state with ALL txs from minute m (batch end) ----
-        for sid, rid, amt_p, cid, _is_l, _is_ach in txs:
+        for sid, rid, _is_l, _is_ach in txs:
             # Propagate 2-hop marker strictly from pre-minute state of sid
             if last_in_min.get(sid) is not None and last_in_min[sid] >= cutoff_24h:
                 last_in_2hop_min[rid] = m
             last_in_min[rid] = m
-            last_in_amt_by_curr[(rid, cid)] = amt_p
             in_history_6h[rid].append((m, sid))
             in_counts_6h[rid][sid] += 1
             out_history_6h[sid].append((m, rid))
@@ -641,6 +621,15 @@ def run_phase_d(data_dir: str | Path) -> dict[str, Any]:
             b: {"laundering_tx": tx_bucket_pos[b], "legitimate_tx": tx_bucket_neg[b]}
             for b in BUCKET_ORDER
             if tx_bucket_pos[b] or tx_bucket_neg[b]
+        },
+        "excluded_for_invalid_evidence": {
+            "same_curr_ratio_in_50_125": (
+                "Disabled: earlier implementation keyed incoming-flow state on "
+                "(receiver, paid_currency) -> amount_paid instead of "
+                "(receiver, receiving_currency) -> amount_received and mapped missing "
+                "prior same-currency inflow to 0. Excluded pending clean re-verification; "
+                "NOT tested and ineffective."
+            )
         },
         "causal_feature_comparison": feature_comparison,
     }

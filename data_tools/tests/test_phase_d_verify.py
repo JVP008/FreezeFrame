@@ -91,6 +91,10 @@ def test_phase_d_verify_warmup_reverse_edge_and_no_earlier_receipt(tmp_path: Pat
     # Gate status must stay PENDING_VALIDATION_PR_AUC (never claimed passed yet!)
     assert rep["features"]["reverse_edge_prior_24h"]["gate_checks"]["overall_status"] == "PENDING_VALIDATION_PR_AUC"
 
+    # Invalid currency-ratio feature must be disabled and absent from active output
+    assert "same_curr_ratio_in_50_125" not in rep["features"]
+    assert "same_curr_ratio_in_50_125" in rep["excluded_for_invalid_evidence"]
+
     # Privacy check
     serialized = json.dumps(rep)
     for forbidden in ("Bank Alpha", "Corp1", "A1", "B1", "C1"):
@@ -104,3 +108,5 @@ def test_phase_d_verify_cli(tmp_path: Path):
     loaded = json.loads(out_json.read_text(encoding="utf-8"))
     assert "reverse_edge_concentration_days_2_6" in loaded
     assert "currency_limitations" in loaded
+    assert "same_curr_ratio_in_50_125" not in loaded["features"]
+    assert "same_curr_ratio_in_50_125" in loaded["excluded_for_invalid_evidence"]

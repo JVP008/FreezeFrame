@@ -34,7 +34,7 @@ def _write_phase_d_fixture(root: Path) -> Path:
         "2022/09/01 09:00,001,A1,002,B1,100.00,US Dollar,100.00,US Dollar,ACH,1\n"
         # SAME minute 09:00 — B1 -> C1 MUST NOT see A1->B1 yet (earlier-minute rule!)
         "2022/09/01 09:00,002,B1,003,C1,90.00,US Dollar,90.00,US Dollar,ACH,1\n"
-        # Minute 09:10 — B1 -> D1 (MUST see A1->B1 from 09:00: interval=10m, ratio=0.80, 2-hop ready!)
+        # Minute 09:10 — B1 -> D1 (MUST see A1->B1 from 09:00: interval=10m, 2-hop ready!)
         "2022/09/01 09:10,002,B1,004,D1,80.00,US Dollar,80.00,US Dollar,ACH,1\n"
         # Minute 09:15 — self-transfer C1 -> C1 (excluded from degree/fan metrics!)
         "2022/09/01 09:15,003,C1,003,C1,50.00,US Dollar,50.00,US Dollar,Cash,0\n"
@@ -76,12 +76,14 @@ def test_phase_d_isolates_train_window_and_enforces_earlier_minute(tmp_path: Pat
     # Earlier-minute check: of 3 laundering txs:
     # - 09:00 A1->B1: has_prior_inflow = 0
     # - 09:00 B1->C1: has_prior_inflow = 0 (same minute as A1->B1!)
-    # - 09:10 B1->D1: has_prior_inflow = 1 (interval=10m, ratio=80/100=0.80 in [0.5, 1.25]!)
+    # - 09:10 B1->D1: has_prior_inflow = 1 (interval=10m)
     fc = rep["causal_feature_comparison"]
     assert abs(fc["has_prior_inflow"]["laundering_mean"] - (1 / 3)) < 1e-4
     assert fc["recv_to_fwd_interval_min"]["laundering_n"] == 1
     assert fc["recv_to_fwd_interval_min"]["laundering_mean"] == 10.0
-    assert abs(fc["same_curr_ratio_in_50_125"]["laundering_mean"] - (1 / 3)) < 1e-4
+    # Invalid currency-ratio feature must be disabled and absent from active output
+    assert "same_curr_ratio_in_50_125" not in fc
+    assert "same_curr_ratio_in_50_125" in rep["excluded_for_invalid_evidence"]
 
     # Pattern clipped to Sep 1-6 ONLY, crossing 6/7 counted from pattern metadata
     ps = rep["pattern_summary_and_crossings"]
@@ -100,3 +102,5 @@ def test_phase_d_cli(tmp_path: Path):
     assert phase_d_main([str(data_dir), "--out", str(out_json)]) == 0
     loaded = json.loads(out_json.read_text(encoding="utf-8"))
     assert "causal_feature_comparison" in loaded
+    assert "same_curr_ratio_in_50_125" not in loaded["causal_feature_comparison"]
+    assert "same_curr_ratio_in_50_125" in loaded["excluded_for_invalid_evidence"]
