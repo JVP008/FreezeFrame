@@ -74,6 +74,14 @@ Invoke-RestMethod "$api/runs/$($run.run_id)"
 
 Use multipart field `file` with a UTF-8 INR CSV up to 10 MiB. The sample returns 202 with eight accepted payments. GET returns the stored run metadata. The separate sample investigation still shows six payments at 09:08 UTC.
 
+`contracts/merchant.csv` is a deterministic fictional merchant example: six distinct INR customer payments arrive at `MERCHANT-01`, which makes one 90% settlement to `SETTLEMENT-01`. Upload it through the same endpoint to check merchant-shaped CSV ingestion; a successful upload reports seven accepted and persisted rows. This fixture demonstrates ingestion only and makes no detector-performance claim.
+
+```powershell
+$merchant = curl.exe -sS -F "file=@contracts/merchant.csv" "$api/runs" | ConvertFrom-Json
+$merchant.counts
+Invoke-RestMethod "$api/runs/$($merchant.run_id)"
+```
+
 - `received_rows = valid_rows + duplicate_rows + rejected_rows`. Display `accepted_rows` for saved transfers. It equals `persisted_rows`.
 - For invalid CSV content, 422 includes a failed run ID and row details. No transfers from that upload persist. Missing file fields and oversized uploads do not create a run. Check for a run ID before requesting status.
 - `window_end` is the latest availability time, including delayed observations. Equal normalized payments with the same ID count once. An explicit observation takes precedence over an equivalent default. Different timestamps for the same ID conflict.

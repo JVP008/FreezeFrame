@@ -13,6 +13,7 @@ from api.storage import DuckDBStore
 
 RUNS = "/api/v1/runs"
 SAMPLE = (ROOT / "contracts/transfers.csv").read_bytes()
+MERCHANT_SAMPLE = (ROOT / "contracts/merchant.csv").read_bytes()
 HEADER = b"transfer_id,sender_id,receiver_id,occurred_at,amount_paise,currency,observed_at\n"
 ROW = b"001,002,003,2026-01-01T09:00:00Z,600000,INR,"
 BASE = b"2026-01-01T09:00:00Z\n"
@@ -75,6 +76,67 @@ def test_failed_batch_records_metadata_only(db):
             "rejected_rows": 1, "persisted_rows": 0, "accepted_rows": 0,
         }
         assert db.get_transfers(run_id) == []
+
+
+def test_conflicting_transfer_amount_rejects_entire_upload(db):
+    other_valid = b"004,005,006,2026-01-01T09:02:00Z,700000,INR,2026-01-01T09:02:00Z\n"
+    conflicting_amount = ROW.replace(b"600000", b"650000") + BASE
+    with TestClient(app) as client:
+        response = upload(client, HEADER + ROW + BASE + conflicting_amount + other_valid)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "conflicting_transfer_id"
+        assert error["errors"][0]["field"] == "transfer_id"
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
+
+
+def test_negative_amount_rejects_entire_upload(db):
+    valid = b"004,005,006,2026-01-01T09:02:00Z,700000,INR,2026-01-01T09:02:00Z\n"
+    negative = b"007,008,009,2026-01-01T09:03:00Z,-1,INR,2026-01-01T09:03:00Z\n"
+    with TestClient(app) as client:
+        response = upload(client, HEADER + valid + negative)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "invalid_amount"
+        assert error["errors"][0]["field"] == "amount_paise"
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
+
+
+def test_missing_required_currency_column_rejects_entire_upload(db):
+    header_without_currency = b"transfer_id,sender_id,receiver_id,occurred_at,amount_paise,observed_at\n"
+    rows = (
+        b"001,002,003,2026-01-01T09:00:00Z,600000," + BASE
+        + b"004,005,006,2026-01-01T09:02:00Z,700000,2026-01-01T09:02:00Z\n"
+    )
+    with TestClient(app) as client:
+        response = upload(client, header_without_currency + rows)
+
+        assert response.status_code == 422
+        error = response.json()
+        assert error["errors"][0]["code"] == "missing_required_columns"
+        assert error["errors"][0]["field"] == "header"
+        assert "currency" in error["errors"][0]["message"]
+        run_id = error["run_id"]
+        detail = client.get(f"{RUNS}/{run_id}").json()
+
+    assert detail["status"] == "failed"
+    assert detail["counts"]["persisted_rows"] == 0
+    assert detail["counts"]["accepted_rows"] == 0
+    assert db.get_transfers(run_id) == []
 
 
 def test_late_observation_window_and_db_constraint(db):
@@ -147,3 +209,35 @@ def test_sample_file_plus_duplicate_and_unknown_columns(db):
         assert report["counts"]["persisted_rows"] == 8
         assert report["warnings"] and "hidden-target" not in response.text
         assert len(db.get_transfers(report["run_id"])) == 8
+
+
+def test_merchant_fixture_uploads_and_persists_all_seven_transfers(db):
+    with TestClient(app) as client:
+        response = upload(client, MERCHANT_SAMPLE)
+        assert response.status_code == 202
+        run = response.json()
+
+        assert run["status"] == "ready"
+        assert run["source_name"] == "input.csv"
+        assert run["counts"] == {
+            "received_rows": 7,
+            "valid_rows": 7,
+            "duplicate_rows": 0,
+            "rejected_rows": 0,
+            "persisted_rows": 7,
+            "accepted_rows": 7,
+        }
+
+        stored = db.get_transfers(run["run_id"])
+        assert len(stored) == 7
+        assert [transfer.transfer_id for transfer in stored] == [
+            "M01", "M02", "M03", "M04", "M05", "M06", "M07",
+        ]
+        assert all(transfer.paid_currency == "INR" for transfer in stored)
+        assert all(transfer.observed_at_assumed is False for transfer in stored)
+        assert [transfer.sender_id for transfer in stored[-1:]] == ["MERCHANT-01"]
+        assert stored[-1].receiver_id == "SETTLEMENT-01"
+
+        fetched = client.get(f"{RUNS}/{run['run_id']}")
+        assert fetched.status_code == 200
+        assert fetched.json()["counts"] == run["counts"]
