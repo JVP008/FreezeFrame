@@ -1,20 +1,7 @@
 import type { Metadata } from "next";
-import { DM_Sans, Inter } from "next/font/google";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/inter";
 import "./style.css";
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "FreezeFrame — Precision Payment Hold Intelligence",
@@ -29,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html
       lang="en"
       data-theme="light"
-      className={`${dmSans.variable} ${inter.variable}`}
+      className="ff-fonts"
       suppressHydrationWarning
     >
       <head>

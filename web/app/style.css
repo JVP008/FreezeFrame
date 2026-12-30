@@ -1693,3 +1693,8 @@ a {
     height: 300px;
   }
 }
+
+.ff-fonts {
+  --font-sans: "Inter Variable";
+  --font-display: "DM Sans Variable";
+}

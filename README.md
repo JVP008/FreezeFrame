@@ -1,6 +1,6 @@
 # FreezeFrame | FT-04
 
-Follow a suspicious money trail through a graph of bank transfers. The current app shows a fictional case at 09:08 UTC. Select T06 to inspect the ₹6,000 payment from B to C.
+Follow a suspicious money trail through a graph of bank transfers. The live explorer starts at 09:08 UTC in a fictional case. Select T06 to inspect the ₹6,000 payment from B to C.
 
 [Product requirements](docs/PRD.md) · [Software requirements and API](docs/SRS.md) · [Contribution rules](RULES.md) · [AI instructions](AGENTS.md)
 
@@ -51,9 +51,13 @@ npm ci
 npm run dev
 ```
 
-Open [the showcase](http://127.0.0.1:3000) or [the sample explorer](http://127.0.0.1:3000/explorer). Use 127.0.0.1 consistently because the API checks the browser origin. On Windows use npm.cmd if PowerShell blocks npm.ps1.
+Open [the showcase](http://127.0.0.1:3000) or [the live explorer](http://127.0.0.1:3000/explorer). Use 127.0.0.1 consistently because the API checks the browser origin. On Windows use npm.cmd if PowerShell blocks npm.ps1.
 
-Click T05 and then T06 in the list or graph. T06 should show B to C, INR 6,000 at 09:08 UTC. Six of eight payments are visible. The two later transfers must remain hidden. The reasons are sample annotations. The browser shows the fixed case.
+Click T05 and then T06 in the list or graph. T06 should show B to C, INR 6,000 at 09:08 UTC. Six of eight payments are visible. The two later transfers must remain hidden. The explorer sends the synthetic sample to the local upload API and queries the rule detector. Advance to 09:10 to reveal the loop, save a review and export JSON or select Print / PDF. Rewind to 09:08 and check that the return edge and later decision disappear.
+
+Use Merchant check to compare the relay against the six-buyer example from Charu’s data branch. Toggle a fictional seller payout to see a legitimate flow trigger the rule. In Hold simulator, change T06 to ₹7,200 and compare the balances. This separate example never changes the active investigation.
+
+When using Upload CSV, choose a synthetic INR file only. The current UI shows the first 100 ranked cases. Reloading the page starts a new sample session. Return to the same time and method within this session to see the review you saved.
 
 ## Try a CSV upload
 
@@ -96,7 +100,7 @@ Playwright starts both services and uses a dedicated test database. With Chrome 
 
 ## Investigate an uploaded run
 
-The browser currently shows the fixed case. The API supports custom CSV ingestion, a rules-only relay detector, review exports and a separate fictional replay. Trained ranking and full graph evaluation remain pending.
+The homepage is a static preview. The explorer uses the live backend. The API supports custom CSV ingestion, a rules-only relay detector, review exports and a separate fictional replay. Trained ranking and full graph evaluation remain pending.
 
 With the API running, use the run ID returned by the upload. The following PowerShell commands use the latest available snapshot by default.
 
