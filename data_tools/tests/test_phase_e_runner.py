@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from data_tools.phase_e_runner import (
+    EXPECTED_KEEP_RULE,
     PATTERNS_FILE,
     ProtocolError,
     TRANS_FILE,
@@ -209,6 +210,45 @@ def test_runner_all_21_comparisons_deterministic_and_artifacts_complete(tmp_path
     ]
     assert "arm_b:add_one:interval_unit" in res_a["results"]
     assert res_a["results"]["arm_b:remove_one:interval_unit"]["features"] == expected_without_interval
+
+
+def test_tied_ranking_and_duplicate_detection_ignore_labels(tmp_path: Path):
+    proto = {"feature_sets": {
+        "payment_currency_categories": ["US Dollar"],
+        "payment_format_categories": ["ACH"],
+    }}
+    (tmp_path / PATTERNS_FILE).write_text("", encoding="utf-8")
+
+    def load_day(flip: int):
+        rows = [
+            f"2022/09/07 08:10,1,A{i},2,B{i},5.00,US Dollar,5.00,US Dollar,ACH,{i % 2 ^ flip}"
+            for i in range(200)
+        ]
+        # Repeat the first payment with the opposite label.
+        rows.append(rows[0][:-1] + str(1 - flip))
+        (tmp_path / TRANS_FILE).write_text(HEADER + "\n".join(rows) + "\n", encoding="utf-8")
+        frames, _ = build_feature_splits(tmp_path, proto)
+        return frames["val_sep7"]
+
+    before, after = load_day(0), load_day(1)
+    # With identical scores and minutes the key alone determines the top 100.
+    assert before["_canonical_key"].argsort()[:100].equals(after["_canonical_key"].argsort()[:100])
+    assert before["_canonical_key"].equals(after["_canonical_key"])
+    assert before["_canonical_key"].is_unique
+    assert before["_is_exact_dup"].tolist() == [False] * 200 + [True]
+    assert before["_is_exact_dup"].equals(after["_is_exact_dup"])
+
+
+@pytest.mark.parametrize("arm", ["baseline", "full", "add_one:graph", "remove_one:graph"])
+@pytest.mark.parametrize("split", ["sep7", "sep8", "pooled"])
+def test_retention_rejects_unavailable_average_precision(arm, split):
+    results = {
+        f"arm_b:{name}": {day: {"pr_auc": 0.5} for day in ("sep7", "sep8", "pooled")}
+        for name in ("baseline", "full", "add_one:graph", "remove_one:graph")
+    }
+    results[f"arm_b:{arm}"][split]["pr_auc"] = None
+    with pytest.raises(ProtocolError, match=f"arm_b:{arm}.*{split}"):
+        _evaluate_retention(results, "arm_b", {"graph": ["new_receiver_edge"]}, EXPECTED_KEEP_RULE)
 
 
 def test_retention_rule_or_logic_and_remove_one_daily_delta():

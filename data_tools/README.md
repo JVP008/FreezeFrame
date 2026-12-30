@@ -47,6 +47,18 @@ python -m pytest data_tools/tests -v
 - Strips a leading UTF-8 BOM and records that assumption explicitly.
 - Preserves leading zeros on IDs and sub-second precision on ISO-8601 UTC timestamps.
 - Enforces positive integer `amount_paise` up to signed 64-bit `BIGINT` max (`9223372036854775807`).
-- Warns (does not reject) when `observed_at < occurred_at` or when blank lines are skipped.
+- Rejects observations earlier than the transaction, matching the upload API. Equal timestamps are valid. Blank lines are skipped with a warning.
 - Tracks both occurred window and availability window (`max(occurred_at, observed_at)`).
 - Counts exact duplicates once; rejects conflicting `transfer_id`s and subsequent rows for previously invalid `transfer_id`s; clears accepted rows/totals whenever `valid` is `False`.
+
+## Phase E validation
+
+For tied scores in the same minute, only transaction fields and the order of repeated copies determine review priority. Duplicate checks ignore the laundering label. Regenerate earlier top-K and duplicate-sensitivity results before quoting them.
+
+With the original HI-Small inputs and frozen protocol in the default local directory, use a fresh output directory to preserve earlier results.
+
+```powershell
+python -m data_tools.phase_e_runner local_data/ibm/HI-Small --out-dir local_data/phase_e_runs/label_free_ranking
+```
+
+If a validation day or the combined set lacks either class, retention stops with a protocol error naming the comparison and split. Check the input coverage before rerunning.

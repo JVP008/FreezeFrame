@@ -432,24 +432,33 @@ def test_validator_whitespace_rules_m1(tmp_path: Path):
     assert "whitespace-only" in msgs[(6, "observed_at")]
 
 
-def test_validator_observed_before_occurred_warns_only_m2(tmp_path: Path):
+def test_validator_rejects_observation_before_occurrence(tmp_path: Path):
     csv_file = _write_raw(
         tmp_path / "skew.csv",
-        HDR + "T01,A,B,2026-01-01T09:05:00Z,100,INR,2026-01-01T09:00:00Z\n",
+        HDR + "T01,A,B,2026-01-01T09:05:00Z,100,INR,2026-01-01T09:00:00Z\n"
+        "T02,A,B,2026-01-01T09:00:00.001Z,100,INR,2026-01-01T14:30:00+05:30\n"
+        "T01,A,B,2026-01-01T09:05:00Z,100,INR,2026-01-01T09:06:00Z\n",
     )
     res = validate_csv(csv_file)
-    assert res.valid is True
-    assert res.accepted_count == 1
-    assert any("precedes occurred_at" in w for w in res.warnings)
-    assert res.window_start == "2026-01-01T09:05:00Z"
-    assert res.availability_window_end == "2026-01-01T09:05:00Z"
+    assert not res.valid
+    assert res.accepted_count == 0 and res.rejected_count == 3
+    assert [(e.row_number, e.field) for e in res.errors] == [
+        (2, "observed_at"), (3, "observed_at"), (4, "transfer_id")
+    ]
+    assert "previously failed" in res.errors[-1].message
+
+
+def test_validator_accepts_equal_and_later_observations(tmp_path: Path):
 
     late = _write_raw(
         tmp_path / "late.csv",
-        HDR + "T01,A,B,2026-01-01T09:00:00Z,100,INR,2026-01-01T10:00:00Z\n",
+        HDR + "T01,A,B,2026-01-01T09:00:00Z,100,INR,2026-01-01T10:00:00Z\n"
+        "T02,A,B,2026-01-01T09:00:00Z,100,INR,2026-01-01T14:30:00.001+05:30\n"
+        "T03,A,B,2026-01-01T09:00:00Z,100,INR,2026-01-01T14:30:00+05:30\n",
     )
     l_res = validate_csv(late)
     assert l_res.valid is True
+    assert l_res.accepted_count == 3 and l_res.warnings == []
     assert l_res.window_end == "2026-01-01T09:00:00Z"
     assert l_res.availability_window_end == "2026-01-01T10:00:00Z"
 

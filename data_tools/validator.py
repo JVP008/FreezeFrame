@@ -326,6 +326,15 @@ def validate_csv(csv_path: str | Path) -> ValidationResult:
                     ValidationError(row_start_line, "observed_at", str(exc), transfer_id or None)
                 )
 
+        # Compare instants, since fractional seconds vary in width in normalized UTC text.
+        if occurred_at and observed_at and datetime.fromisoformat(observed_at) < datetime.fromisoformat(occurred_at):
+            result.errors.append(
+                ValidationError(
+                    row_start_line, "observed_at",
+                    "observed_at cannot be earlier than occurred_at", transfer_id or None,
+                )
+            )
+
         amount_paise = 0
         if raw_amount == "":
             result.errors.append(
@@ -367,12 +376,6 @@ def validate_csv(csv_path: str | Path) -> ValidationResult:
             )
             result.rejected_count += 1
             continue
-
-        # M-2: warn (do not reject) when observed_at precedes occurred_at.
-        if observed_at < occurred_at:
-            result.warnings.append(
-                f"Row {row_start_line} [{transfer_id}]: observed_at ({observed_at}) precedes occurred_at ({occurred_at})."
-            )
 
         record = NormalizedTransfer(
             transfer_id=transfer_id,

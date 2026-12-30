@@ -365,7 +365,6 @@ def build_feature_splits(
     minute_to_date: dict[int, str] = {}
     skipped_sep9_plus = 0
     rows_seen_le_sep8 = 0
-    seen_exact_val: dict[str, set[str]] = {VAL_DAY_1: set(), VAL_DAY_2: set()}
 
     def _aid(nb: str, a: str) -> int:
         k = (nb, a)
@@ -431,8 +430,9 @@ def build_feature_splits(
             is_l = 1 if label_raw == "1" else 0
             in_pat = bool(is_l and (tuple(row) in pat_keys))
 
-            # Opaque deterministic key for tie-breaking & exact-dup sensitivity (no raw IDs leaked).
-            row_hash = hashlib.blake2b("\x00".join(row).encode("utf-8"), digest_size=12).hexdigest()
+            # Exclude the target from both ranking and duplicate sensitivity.
+            transaction = json.dumps(row[:10], ensure_ascii=False, separators=(",", ":"))
+            row_hash = hashlib.blake2b(transaction.encode("utf-8"), digest_size=12).hexdigest()
             by_minute[m_idx].append(
                 (
                     _aid(nfb, fa),
@@ -490,6 +490,8 @@ def build_feature_splits(
         # Step 1: Score using strictly earlier-minute state (<= m - 1).
         if target_split is not None:
             out_list = split_records[target_split]
+            # Identical transactions share a timestamp, so counts need only span this minute.
+            occurrences: Counter[str] = Counter()
             for sid, rid, amt_paid, amt_recv, cid_paid, cid_recv, pay_fmt, hour_d, is_l, is_self, in_pat, row_hash in txs:
                 if is_self:
                     # Decision 5: self-transfers kept in pool, excluded from graph state.
@@ -523,12 +525,10 @@ def build_feature_splits(
                 else:
                     s_out_tx = 0
 
-                is_exact_dup = False
-                if date_iso in seen_exact_val:
-                    if row_hash in seen_exact_val[date_iso]:
-                        is_exact_dup = True
-                    else:
-                        seen_exact_val[date_iso].add(row_hash)
+                # Source order distinguishes repeated transactions only for tie-breaking.
+                occurrences[row_hash] += 1
+                occurrence = occurrences[row_hash]
+                is_exact_dup = target_split != "train" and occurrence > 1
 
                 out_list.append(
                     {
@@ -544,7 +544,7 @@ def build_feature_splits(
                         "_label": is_l,
                         "_in_pattern": in_pat,
                         "_occurred_minute": m,
-                        "_canonical_key": row_hash,
+                        "_canonical_key": f"{row_hash}:{occurrence:012d}",
                         "_is_exact_dup": is_exact_dup,
                     }
                 )
@@ -652,15 +652,26 @@ def _evaluate_retention(
     keep_rule: dict[str, Any],
 ) -> dict[str, Any]:
     """Retain a unit if it passes EITHER add-one OR remove-one; record which test(s) passed."""
-    base = arm_results[f"{arm_prefix}:baseline"]
-    full = arm_results[f"{arm_prefix}:full"]
+    def checked_result(arm: str) -> dict[str, Any]:
+        name = f"{arm_prefix}:{arm}"
+        result = arm_results[name]
+        for split in ("sep7", "sep8", "pooled"):
+            if result[split]["pr_auc"] is None:
+                raise ProtocolError(
+                    f"Cannot evaluate retention for {name} on {split}: "
+                    "average precision requires both positive and negative labels"
+                )
+        return result
+
+    base = checked_result("baseline")
+    full = checked_result("full")
     min_gain = Decimal(str(keep_rule["min_rel_pooled_pr_auc_gain"]))
     min_deg = Decimal(str(keep_rule["min_rel_pooled_pr_auc_degradation"]))
 
     decisions: dict[str, Any] = {}
     for unit_name in graph_units:
-        add_r = arm_results[f"{arm_prefix}:add_one:{unit_name}"]
-        rem_r = arm_results[f"{arm_prefix}:remove_one:{unit_name}"]
+        add_r = checked_result(f"add_one:{unit_name}")
+        rem_r = checked_result(f"remove_one:{unit_name}")
 
         # Add-one: gain relative to genuine non-graph baseline
         b_pool = Decimal(str(base["pooled"]["pr_auc"]))
