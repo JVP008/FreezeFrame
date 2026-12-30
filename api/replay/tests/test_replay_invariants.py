@@ -852,105 +852,82 @@ def test_disclaimer_labels_fictional_fixture_and_never_claims_recovery(client: T
 
 
 # ---------------------------------------------------------------------------
-# 12. Direct engine defense-in-depth findings (documented, NOT reachable via HTTP)
+# 12. Direct engine input validation & mutation safety (hardened)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-1 api/replay/engine.py:156,173: simulate() raises UnboundLocalError on empty rows "
-        "because `balances` is only assigned inside the loop. Unreachable via HTTP because "
-        "check_example() rejects empty rows first."
-    ),
-)
-def test_engine_empty_rows_raises_domain_error_not_unbound_local():
+def test_engine_empty_rows_raises_incomplete_ledger():
     example, _ = _load_fixture()
-    with pytest.raises(IncompleteLedger):
+    with pytest.raises(IncompleteLedger, match="empty"):
         simulate(example, [], 600_000, _utc(5))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-2a api/replay/engine.py:124-179: simulate() lacks strict int validation on "
-        "`amount`; float 600000.5 produces float legitimate_paise=49999.5, violating paise-exact "
-        "integer arithmetic. Unreachable via HTTP because ReplayInput enforces strict=True int."
-    ),
-)
-def test_engine_direct_rejects_float_amount():
+@pytest.mark.parametrize("bad_amount", [600_000.5, 600_000.0, "600000", None])
+def test_engine_direct_rejects_non_int_amount(bad_amount: Any):
     example, rows = _load_fixture()
-    with pytest.raises((TypeError, ValueError, IncompleteLedger)):
-        simulate(example, rows, 600_000.5, _utc(9))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        simulate(example, rows, bad_amount, _utc(9))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-2b api/replay/engine.py:124-179: simulate() accepts bool `True` as `amount` and "
-        "records amount_paise=True in history. Unreachable via HTTP because ReplayInput enforces "
-        "strict=True int."
-    ),
-)
-def test_engine_direct_rejects_bool_amount():
+@pytest.mark.parametrize("bad_amount", [True, False])
+def test_engine_direct_rejects_bool_amount(bad_amount: bool):
     example, rows = _load_fixture()
-    with pytest.raises((TypeError, ValueError, IncompleteLedger)):
-        simulate(example, rows, True, _utc(5))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        simulate(example, rows, bad_amount, _utc(5))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-2c api/replay/engine.py:124-169: simulate() accepts negative amount=-100 when "
-        "T06 is held, recording amount_paise=-100 in history. Unreachable via HTTP because "
-        "ReplayInput enforces ge=600000."
-    ),
-)
-def test_engine_direct_rejects_negative_amount_when_held():
+@pytest.mark.parametrize("hold_min", [5, 9])
+def test_engine_direct_rejects_negative_amount(hold_min: int):
     example, rows = _load_fixture()
-    with pytest.raises((ValueError, IncompleteLedger)):
-        simulate(example, rows, -100, _utc(5))
+    with pytest.raises(ValueError):
+        simulate(example, rows, -100, _utc(hold_min))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-3 api/replay/engine.py:146: simulate() raises TypeError on naive datetime `hold` "
-        "instead of ValueError/IncompleteLedger. Unreachable via HTTP because ReplayInput enforces "
-        "AwareDatetime."
-    ),
-)
 def test_engine_direct_rejects_naive_hold_with_value_error():
     example, rows = _load_fixture()
-    with pytest.raises((ValueError, IncompleteLedger)):
+    with pytest.raises(ValueError, match="timezone-aware"):
         simulate(example, rows, 600_000, datetime(2026, 1, 1, 9, 5))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-4 api/replay/engine.py:38: Account.send() raises ZeroDivisionError when "
-        "self.balance == 0 and amount == 0. Unreachable in dispute-v1."
-    ),
-)
-def test_account_send_zero_balance_zero_amount_no_zero_division():
+def test_account_send_zero_balance_zero_amount_no_zero_division_or_mutation():
     sender, receiver = Account(0), Account(0)
     sender.send(receiver, 0)
-    assert sender.balance == 0 and receiver.balance == 0
+    assert sender == Account(0, Fraction(0), 0, 0)
+    assert receiver == Account(0, Fraction(0), 0, 0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DEFECT-5 api/replay/engine.py:36-47: Account.send(self, self, amount) corrupts bounds "
-        "(minimum drops from 50 to 0 on a 60 self-transfer of balance 100, disputed 50). "
-        "Unreachable in dispute-v1 because check_example() forbids self-transfers."
-    ),
-)
-def test_account_send_self_transfer_preserves_bounds():
+def test_account_send_rejects_self_transfer_without_mutation():
     acct = Account(balance=100, disputed=Fraction(50), minimum=50, maximum=100)
-    acct.send(acct, 60)
-    assert acct.minimum == 50 and acct.maximum == 100
+    before = (acct.balance, acct.disputed, acct.minimum, acct.maximum)
+    with pytest.raises(ValueError, match="Self-transfers"):
+        acct.send(acct, 60)
+    assert (acct.balance, acct.disputed, acct.minimum, acct.maximum) == before
+    with pytest.raises(ValueError, match="Self-transfers"):
+        acct.send(acct, 0)
+    assert (acct.balance, acct.disputed, acct.minimum, acct.maximum) == before
+
+
+@pytest.mark.parametrize("bad_amount", [True, False, 10.5, 10.0, "10", None, -1, 101])
+def test_account_send_rejects_invalid_amount_without_mutation(bad_amount: Any):
+    sender = Account(balance=100, disputed=Fraction(50), minimum=40, maximum=80)
+    receiver = Account(balance=20, disputed=Fraction(10), minimum=5, maximum=15)
+    sender_before = (sender.balance, sender.disputed, sender.minimum, sender.maximum)
+    receiver_before = (receiver.balance, receiver.disputed, receiver.minimum, receiver.maximum)
+
+    with pytest.raises(ValueError):
+        sender.send(receiver, bad_amount)
+
+    assert (sender.balance, sender.disputed, sender.minimum, sender.maximum) == sender_before
+    assert (receiver.balance, receiver.disputed, receiver.minimum, receiver.maximum) == receiver_before
+
+
+def test_account_send_zero_balance_positive_amount_rejected_without_mutation():
+    sender, receiver = Account(0), Account(50, Fraction(25), 25, 50)
+    receiver_before = (receiver.balance, receiver.disputed, receiver.minimum, receiver.maximum)
+    with pytest.raises(ValueError, match="Insufficient funds"):
+        sender.send(receiver, 1)
+    assert sender == Account(0, Fraction(0), 0, 0)
+    assert (receiver.balance, receiver.disputed, receiver.minimum, receiver.maximum) == receiver_before
 
 
 @pytest.mark.parametrize("bad_amount", [0, 1, 599_999, 900_001])
@@ -958,9 +935,3 @@ def test_engine_direct_unheld_underfunded_amounts_raise_incomplete_ledger(bad_am
     example, rows = _load_fixture()
     with pytest.raises(IncompleteLedger):
         simulate(example, rows, bad_amount, _utc(9))
-
-
-def test_engine_direct_negative_amount_unheld_caught_by_conservation_check():
-    example, rows = _load_fixture()
-    with pytest.raises(ArithmeticError, match="conservation"):
-        simulate(example, rows, -100, _utc(9))

@@ -42,7 +42,7 @@ export function EvaluationComparisonTable({
         <AsyncStateView
           state="loading"
           title="Loading evaluation report…"
-          message="Requesting verified evaluation metrics from GET /api/v1/evaluations."
+          message="Fetching the comparison for this dataset."
         />
       </section>
     );
@@ -56,7 +56,7 @@ export function EvaluationComparisonTable({
           title="Evaluation report unavailable"
           message={result.reason}
           endpoint={result.endpoint}
-          note="No placeholder metrics are shown. Custom case-ranking and IBM transfer-coverage evaluations stay strictly separated once connected."
+          note="Only reports matching the selected dataset are shown."
         />
       </section>
     );
@@ -113,6 +113,11 @@ export function EvaluationComparisonTable({
         </div>
       </div>
 
+      {report.is_synthetic && (
+        <p className="ffx-muted">
+          These scores describe a separate synthetic benchmark and do not measure this investigation.
+        </p>
+      )}
       {report.window_start && report.window_end && (
         <p className="ffx-muted" style={{ margin: "0 0 12px" }}>
           Window: {formatUtcDateTime(report.window_start)} → {formatUtcDateTime(report.window_end)}

@@ -216,8 +216,16 @@ def rank_candidates(
         LOGGER.warning("Model unavailable (%s); explicitly falling back to 'rules'.", reason)
         fallback_ranker = GraphRuleRanker()
         ranked = fallback_ranker.rank(features)
+        # The raw exception can include local paths or model metadata. Keep
+        # diagnostics in the log and expose only a fixed message to clients.
+        if reason.startswith("Model artifact SHA-256 mismatch"):
+            public_reason = "Model artifact SHA-256 mismatch"
+        elif isinstance(exc, LightGBMUnavailableError):
+            public_reason = "LightGBM is unavailable"
+        else:
+            public_reason = "Model files are missing or invalid"
         warnings = [
-            f"Trained model unavailable; explicitly fell back to rules ({reason}).",
+            f"Trained model unavailable; explicitly fell back to rules ({public_reason}).",
             "Rules-only ranking (transparent graph heuristics). AI acceptance remains incomplete.",
             *common_warnings,
         ]
@@ -239,7 +247,8 @@ def rank_candidates(
         warnings = list(common_warnings)
         if metadata.is_synthetic_dev:
             warnings.append(
-                "Model was trained on a SYNTHETIC development fixture; not validated for production accuracy."
+                "SYNTHETIC development model bundle (is_synthetic_dev=True); "
+                "not validated for production accuracy."
             )
         return RankingResult(
             requested_method="model",
@@ -284,7 +293,7 @@ def rank_candidates(
             as_of=cutoff,
             warnings=tuple(
                 [
-                    f"Trained model inference failed; explicitly fell back to rules ({reason}).",
+                    "Trained model inference failed; explicitly fell back to rules.",
                     "Rules-only ranking (transparent graph heuristics). AI acceptance remains incomplete.",
                     *common_warnings,
                 ]
@@ -323,7 +332,8 @@ def rank_candidates(
     model_warnings = list(common_warnings)
     if metadata.is_synthetic_dev:
         model_warnings.append(
-            "Model was trained on a SYNTHETIC development fixture; not validated for production accuracy."
+            "SYNTHETIC development model bundle (is_synthetic_dev=True); "
+            "not validated for production accuracy."
         )
     if metadata.fallback_reason:
         model_warnings.append(f"Artifact note: {metadata.fallback_reason}")

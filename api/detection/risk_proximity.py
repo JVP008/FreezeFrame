@@ -64,6 +64,7 @@ def compute_risk_proximity(
     max_transfers: int = MULTI_HOP_MAX_TRANSFERS,
     require_strictly_increasing_time: bool = True,
     window: timedelta | None = None,
+    include_return_to_start: bool = False,
 ) -> RiskProximityResult:
     """Propagate exact 0.5 ** hop_count proximity from flagged anchors.
 
@@ -88,6 +89,7 @@ def compute_risk_proximity(
             max_transfers=max_transfers,
             require_strictly_increasing_time=require_strictly_increasing_time,
             window=window,
+            include_return_to_start=include_return_to_start,
         )
         traces[anchor] = trace
         effective_hops = trace.max_hops

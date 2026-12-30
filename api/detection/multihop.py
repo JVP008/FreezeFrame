@@ -74,6 +74,7 @@ def trace_multi_hop(
     max_transfers: int = MULTI_HOP_MAX_TRANSFERS,
     require_strictly_increasing_time: bool = True,
     window: timedelta | None = None,
+    include_return_to_start: bool = False,
 ) -> MultiHopTrace:
     """Trace directed paths from `start_account` using BFS under strict SRS GR-05 caps.
 
@@ -83,8 +84,8 @@ def trace_multi_hop(
       prevents further exploration.
     - When `require_strictly_increasing_time=True`, every next edge must satisfy
       `next.occurred_at > prev.occurred_at` (and `<= prev.occurred_at + window` if `window` is set).
-    - Avoids revisiting nodes on the same simple path (cycles are reported by
-      `detect_ordered_cycles`).
+    - Optionally record a time-ordered return to the start as a terminal step.
+      Such a step uses the same hop and inspection budgets as any other edge.
     """
     effective_hops, effective_transfers, warnings = _resolve_caps(max_hops, max_transfers)
     if window is not None and window <= timedelta(0):
@@ -109,16 +110,16 @@ def trace_multi_hop(
         last_edge = path_edges[-1] if path_edges else None
 
         outgoing = graph.outgoing(current, include_self_loops=False)
+        # A final return is allowed only to the original anchor. Apply the
+        # same rule when deciding whether the hop cap truncated the trace.
+        excluded = path_accounts[1:] if include_return_to_start else path_accounts
         for edge in outgoing:
-            # Skip invalid time-ordered transitions first without counting? No — SRS says
-            # "Inspect at most 200 transfers per starting account using stable traversal order."
-            # Counting inspected edges guarantees bounded work on dense accounts.
             if hop_depth >= effective_hops:
                 # Only report hop truncation when an eligible continuing edge actually exists.
                 if _is_valid_continuation(
                     edge,
                     last_edge=last_edge,
-                    path_accounts=path_accounts,
+                    path_accounts=excluded,
                     require_strictly_increasing_time=require_strictly_increasing_time,
                     window=window,
                 ):
@@ -135,7 +136,7 @@ def trace_multi_hop(
             if not _is_valid_continuation(
                 edge,
                 last_edge=last_edge,
-                path_accounts=path_accounts,
+                path_accounts=excluded,
                 require_strictly_increasing_time=require_strictly_increasing_time,
                 window=window,
             ):
@@ -159,6 +160,9 @@ def trace_multi_hop(
                     edges=new_edges,
                 )
             )
+
+            if next_account == start_account:
+                continue  # Close this path without expanding the anchor again.
 
             prev_best = shortest_hops.get(next_account)
             if prev_best is None or next_hop < prev_best:

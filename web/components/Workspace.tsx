@@ -166,6 +166,8 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
   const [sourceId, setSourceId] = useState<DatasetSourceId>("sample_relay");
   const [loadedSample, setLoadedSample] = useState<SampleLoadResponse>();
   const [availableSamples, setAvailableSamples] = useState<SampleOption[]>([]);
+  // Follow the successfully loaded run, including after a failed dataset switch.
+  const evaluationScope = loadedSample ? "ibm_transfer_coverage" : "custom_case_ranking";
   const [evaluation, setEvaluation] = useState<
     ApiAvailabilityResult<EvaluationReport> | { status: "loading" }
   >({ status: "loading" });
@@ -251,7 +253,7 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
   useEffect(() => {
     const ac = new AbortController();
     setEvaluation({ status: "loading" });
-    fetchEvaluations({ signal: ac.signal })
+    fetchEvaluations({ datasetScope: evaluationScope, signal: ac.signal })
       .then((res) => {
         if (!ac.signal.aborted) setEvaluation(res);
       })
@@ -266,7 +268,7 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
         }
       });
     return () => ac.abort();
-  }, [evalRetry]);
+  }, [evaluationScope, evalRetry]);
 
   const datasetSources = useMemo<DatasetSourceOption[]>(() => {
     const ibmSample = availableSamples.find(
@@ -413,7 +415,11 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
           </div>
           <div style={{ marginTop: 20 }}>
             <EvaluationComparisonTable
-              result={evaluation}
+              result={
+                evaluation.status === "ready" && evaluation.data.dataset_scope !== evaluationScope
+                  ? { status: "loading" }
+                  : evaluation
+              }
               onRetry={() => setEvalRetry((r) => r + 1)}
             />
           </div>

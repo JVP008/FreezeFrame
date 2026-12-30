@@ -15,6 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from hashlib import sha256
+import os
+from pathlib import Path
 
 from api.app.detector_adapter import Detection, Detector, Finding
 from api.shared.models import NormalizedTransfer as Payment
@@ -447,6 +449,34 @@ def _make_findings_from_analysis(
     return findings, list(dict.fromkeys(warnings))
 
 
+def _format_feature_contributions(
+    model_version: str,
+    contributions: dict[str, float] | None,
+    *,
+    top_k: int = 3,
+) -> str:
+    """Format top reliable model feature contributions (ranking signal, not probability)."""
+    if not contributions:
+        return (
+            f"Ranking contributions from {model_version} "
+            "(not a fraud probability): unavailable."
+        )
+    top_terms = sorted(
+        ((name, float(val)) for name, val in contributions.items() if abs(val) > 0.0),
+        key=lambda item: (-abs(item[1]), item[0]),
+    )[:top_k]
+    if not top_terms:
+        return (
+            f"Ranking contributions from {model_version} "
+            "(not a fraud probability): all feature contributions were +0.000."
+        )
+    summary = ", ".join(f"{name}={val:+.3f}" for name, val in top_terms)
+    return (
+        f"Ranking contributions from {model_version} "
+        f"(not a fraud probability): {summary}."
+    )
+
+
 def make_graph_detector(
     *,
     seed: int = DEFAULT_LOUVAIN_SEED,
@@ -460,12 +490,6 @@ def make_graph_detector(
     """Create a configured pure-Python Detector compatible with api.app.detector_adapter."""
 
     def _detect(rows: Sequence[Payment], *, as_of: datetime, method: str) -> Detection:
-        effective_method = method
-        extra_warnings: list[str] = []
-        if method == "model":
-            extra_warnings.append("Trained model unavailable. Ranked using graph rules.")
-            effective_method = "rules"
-
         analysis = analyze_graph(
             rows,
             as_of=as_of,
@@ -474,6 +498,7 @@ def make_graph_detector(
             max_hops=max_hops,
             max_transfers=max_transfers,
         )
+        effective_method = "rules" if method == "model" else method
         findings, warnings = _make_findings_from_analysis(
             analysis,
             method=effective_method,
@@ -482,8 +507,62 @@ def make_graph_detector(
             include_standalone_cycles=include_standalone_cycles,
             include_standalone_splits=include_standalone_splits,
         )
-        all_warnings = list(dict.fromkeys(warnings + extra_warnings))
-        return Detection(effective_method, DETECTOR_VERSION, findings, all_warnings)
+        if method != "model":
+            return Detection(effective_method, DETECTOR_VERSION, findings, warnings)
+
+        # Lazily import api.model so pure graph detection has zero ML import overhead.
+        from api.model.inference import DEFAULT_MODEL_DIR, rank_candidates
+
+        # Server-configured model directory ONLY (never accept user-uploaded model files).
+        env_model_dir = os.getenv("FREEZEFRAME_MODEL_DIR", "").strip()
+        model_dir = Path(env_model_dir) if env_model_dir else DEFAULT_MODEL_DIR
+        ranking = rank_candidates(
+            findings,
+            rows,
+            as_of=as_of,
+            method="model",
+            model_dir=model_dir,
+        )
+        all_warnings = list(dict.fromkeys([*warnings, *ranking.warnings]))
+        if ranking.actual_method != "model" or ranking.fallback_used:
+            return Detection("rules", DETECTOR_VERSION, findings, all_warnings)
+
+        ranked_by_id = {entry.case_id: entry for entry in ranking.ranked}
+        updated_findings: list[Finding] = []
+        for finding in findings:
+            entry = ranked_by_id.get(finding.case_id)
+            if entry is None:
+                return Detection(
+                    "rules",
+                    DETECTOR_VERSION,
+                    findings,
+                    list(
+                        dict.fromkeys(
+                            [
+                                *all_warnings,
+                                "Trained model unavailable; ranking omitted a candidate. "
+                                "Explicitly fell back to graph rules.",
+                            ]
+                        )
+                    ),
+                )
+            contrib_note = _format_feature_contributions(
+                ranking.model_version, entry.feature_contributions
+            )
+            updated_findings.append(
+                Finding(
+                    case_id=finding.case_id,
+                    first_alert_at=finding.first_alert_at,
+                    anchor_accounts=list(finding.anchor_accounts),
+                    evidence_ids=list(finding.evidence_ids),
+                    reasons=[*finding.reasons, contrib_note],
+                    score=float(entry.score),
+                    later_evidence_ids=list(finding.later_evidence_ids),
+                    later_reasons=list(finding.later_reasons),
+                    later_evidence_visible_from=dict(finding.later_evidence_visible_from),
+                )
+            )
+        return Detection("model", ranking.model_version, updated_findings, all_warnings)
 
     return _detect
 

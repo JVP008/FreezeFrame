@@ -145,6 +145,12 @@ export type CommunitySnapshot = {
   members: CommunityMember[];
   /** Shared disclaimer clarifying proximity != fraud probability. */
   disclaimer?: string;
+  /** Optional additive Phase 4 search-bound truncation metadata. */
+  truncation?: SearchTruncationInfo;
+  /** Optional additive Phase 4 ordered multi-hop trace from primary anchor. */
+  trace?: MultiHopTraceResult;
+  /** Optional additive Phase 4 warnings from graph community/trace execution. */
+  warnings?: string[];
 };
 
 /** One hop inside an ordered multi-hop transfer trace (GR-05). */
@@ -472,26 +478,35 @@ export function mapEvaluationV1ToReport(payload: EvaluationV1Response): Evaluati
   };
 }
 
-/** Fetch evaluation comparison results from `GET /api/v1/evaluations` (planned endpoint). */
+/** Fetch evaluation comparison results from `GET /api/v1/evaluations`. */
 export async function fetchEvaluations(options: {
   evaluationId?: string;
+  datasetScope?: EvaluationDatasetScope;
   baseUrl?: string;
   signal?: AbortSignal;
 } = {}): Promise<ApiAvailabilityResult<EvaluationReport>> {
-  const qs = options.evaluationId
-    ? `?evaluation_id=${encodeURIComponent(options.evaluationId)}`
-    : "";
+  const params = new URLSearchParams();
+  if (options.evaluationId) params.set("evaluation_id", options.evaluationId);
+  if (options.datasetScope) params.set("dataset_scope", options.datasetScope);
+  const qs = params.size ? `?${params}` : "";
   const res = await fetchWithAvailability<EvaluationV1Response | EvaluationReport>(
     `/evaluations${qs}`,
     {
       baseUrl: options.baseUrl,
       signal: options.signal,
       unavailableHint:
-        "Evaluation endpoint (GET /api/v1/evaluations) is not wired yet. Run the offline evaluation runner to generate verified metrics.",
+        "No evaluation report is available for this dataset.",
     },
   );
   if (res.status !== "ready") return res;
   const data = res.data;
+  if (options.datasetScope && data.dataset_scope !== options.datasetScope) {
+    return {
+      status: "error",
+      endpoint: "/api/v1/evaluations",
+      message: "The report belongs to a different dataset. Its metrics are hidden.",
+    };
+  }
   if ("review_budget_per_hour" in data) {
     return { status: "ready", data: mapEvaluationV1ToReport(data) };
   }
