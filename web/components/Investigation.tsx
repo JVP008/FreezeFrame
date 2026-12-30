@@ -39,6 +39,7 @@ import {
 } from "../lib/extended-api";
 import { CommunityPanel, MultiHopEvidence, RankingStatusBanner } from "./extended";
 import { Network } from "./Network";
+import { PatternBadges } from "./PatternBadges";
 import { ReviewTools } from "./ReviewTools";
 
 type Props = { run: Run; sample: boolean; active: boolean; dark: boolean; reset: () => void };
@@ -492,6 +493,15 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
           {data ? (
             <>
               <Evidence data={data} />
+              <PatternBadges
+                caseId={data.case_id}
+                firstReasons={data.first_reasons}
+                laterReasons={data.later_reasons}
+                communityMembers={
+                  communityResult?.status === "ready" ? communityResult.data.members : null
+                }
+                communitiesUnavailable={communityResult?.status !== "ready"}
+              />
               <ReviewTools data={data} key={key} />
             </>
           ) : (
