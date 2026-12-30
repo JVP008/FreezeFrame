@@ -21,9 +21,9 @@ import {
   clock,
   day,
   explain,
+  formatTransferAmount,
   message,
   methodNames,
-  money,
   query,
   request,
   transferText,
@@ -31,6 +31,8 @@ import {
   type Queue,
   type Snapshot,
 } from "../lib/case";
+import { deriveRankingStatus } from "../lib/extended-api";
+import { RankingStatusBanner } from "./extended";
 import { Network } from "./Network";
 import { ReviewTools } from "./ReviewTools";
 
@@ -254,7 +256,7 @@ function Ledger({
                 {clock(later || t.available_at)}
               </span>
               <span>{later ? "Later" : "First alert"}</span>
-              <b>{money(t.amount_paise)}</b>
+              <b>{formatTransferAmount(t)}</b>
             </button>
           );
         })}
@@ -365,6 +367,18 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
           )}
         </div>
       </div>
+      {queue && (
+        <div style={{ marginBottom: 14 }}>
+          <RankingStatusBanner
+            status={deriveRankingStatus({
+              requested_method: queue.requested_method,
+              method: queue.method,
+              model_version: data?.model_version ?? null,
+              warnings: queue.warnings,
+            })}
+          />
+        </div>
+      )}
       {warnings.map((w) => (
         <div className="notice" key={w}>
           <CircleAlert />

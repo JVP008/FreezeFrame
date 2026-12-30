@@ -19,9 +19,11 @@ from pydantic import AwareDatetime, BaseModel, PositiveInt
 
 from api.app.ingestion import parse_custom_csv
 from api.app.routes import ErrorResponse, get_csv_ingestor, get_run_store, router
+from api.app.routes.evaluations import router as evaluations_router
 from api.app.routes.investigations import router as case_router
 from api.app.routes.replay import router as replay_router
 from api.app.routes.runs import create_run, get_run
+from api.app.routes.samples import router as samples_router
 from api.app.upload_limit import UploadLimit
 from api.shared.constants import ERR_VALIDATION_FAILED
 from api.shared.models import RowError
@@ -100,6 +102,8 @@ app.dependency_overrides[get_csv_ingestor] = lambda: parse_custom_csv
 app.include_router(router)
 app.include_router(replay_router)
 app.include_router(case_router)
+app.include_router(samples_router)
+app.include_router(evaluations_router)
 app.add_middleware(UploadLimit)
 app.add_middleware(
     CORSMiddleware,

@@ -243,5 +243,11 @@ def relay_rules(rows: Sequence[Payment], *, as_of: datetime, method: str) -> Det
 
 
 def get_detector() -> Detector:
-    """FastAPI dependency. Replace this return value with the reviewed detector."""
-    return relay_rules
+    """FastAPI dependency returning the reviewed graph-intelligence detector.
+
+    Lazy import avoids a circular dependency because `api.detection.engine`
+    imports `Detection` and `Finding` from this module.
+    """
+    from api.detection import get_graph_detector
+
+    return get_graph_detector()
