@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
 /**
  * Extended component integration & regression spec for /explorer.
  *
@@ -45,7 +47,7 @@ test("showcase and /explorer render intact with RankingStatusBanner and Evaluati
 test("GET /api/v1/evaluations returns HTTP 200 with honest evaluation-v1 schema", async ({
   request,
 }) => {
-  const response = await request.get("http://127.0.0.1:8000/api/v1/evaluations");
+  const response = await request.get(`${API_BASE}/api/v1/evaluations`);
   expect(response.status()).toBe(200);
   const body = await response.json();
   expect(body).toHaveProperty("dataset_scope");
@@ -64,7 +66,7 @@ test("loading prepared synthetic IBM sample preserves original currencies and wa
   request,
 }) => {
   // Confirm allowlisted sample registry advertises ibm-hi-small-synthetic.
-  const samplesRes = await request.get("http://127.0.0.1:8000/api/v1/samples");
+  const samplesRes = await request.get(`${API_BASE}/api/v1/samples`);
   expect(samplesRes.status()).toBe(200);
   const samplesBody = await samplesRes.json();
   const sampleList = Array.isArray(samplesBody) ? samplesBody : samplesBody.samples;
@@ -84,7 +86,7 @@ test("loading prepared synthetic IBM sample preserves original currencies and wa
 
   const summary = page.getByRole("region", { name: "Loaded synthetic IBM sample summary" });
   await expect(summary).toBeVisible();
-  await expect(summary.getByText(/cross-currency/i)).toBeVisible();
+  await expect(summary.getByText(/^\d+ cross-currency$/i)).toBeVisible();
   await expect(summary.getByText(/US Dollar/i).first()).toBeVisible();
   await expect(summary.getByText(/Euro/i).first()).toBeVisible();
   await expect(summary.getByText(/Bitcoin/i).first()).toBeVisible();
@@ -100,7 +102,7 @@ test("planned community endpoint is absent or returns proximity disclaimer metad
   request,
 }) => {
   const response = await request.get(
-    "http://127.0.0.1:8000/api/v1/runs/demo/cases/case-01/communities?as_of=2026-01-01T09:08:00Z",
+    `${API_BASE}/api/v1/runs/demo/cases/case-01/communities?as_of=2026-01-01T09:08:00Z`,
   );
   if (response.status() === 404 || response.status() === 405 || response.status() === 501) {
     expect([404, 405, 501]).toContain(response.status());

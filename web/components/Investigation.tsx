@@ -303,8 +303,9 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
   const selected = data?.transfers.some((t) => t.transfer_id === selection)
     ? selection
     : data?.evidence_ids.at(-1) || "";
-  const warnings = [...new Set([...run.warnings, ...(queue?.warnings ?? [])])].filter(
-    (w) => !w.startsWith("Rules only."),
+  const rankingWarnings = new Set(queue?.warnings ?? []);
+  const warnings = [...new Set(run.warnings)].filter(
+    (w) => !w.startsWith("Rules only.") && !rankingWarnings.has(w),
   );
   return (
     <>
