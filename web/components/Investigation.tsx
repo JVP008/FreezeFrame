@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -21,9 +21,9 @@ import {
   clock,
   day,
   explain,
+  formatTransferAmount,
   message,
   methodNames,
-  money,
   query,
   request,
   transferText,
@@ -31,11 +31,19 @@ import {
   type Queue,
   type Snapshot,
 } from "../lib/case";
+import {
+  deriveRankingStatus,
+  fetchCaseCommunities,
+  type ApiAvailabilityResult,
+  type CommunitySnapshot,
+} from "../lib/extended-api";
+import { CommunityPanel, MultiHopEvidence, RankingStatusBanner } from "./extended";
 import { Network } from "./Network";
 import { ReviewTools } from "./ReviewTools";
 
 type Props = { run: Run; sample: boolean; active: boolean; dark: boolean; reset: () => void };
 type Result = { key: string; queue?: Queue; data?: Snapshot; error?: string };
+type CommunityResult = ApiAvailabilityResult<CommunitySnapshot> | { status: "loading" };
 
 function Timeline({
   run,
@@ -254,7 +262,7 @@ function Ledger({
                 {clock(later || t.available_at)}
               </span>
               <span>{later ? "Later" : "First alert"}</span>
-              <b>{money(t.amount_paise)}</b>
+              <b>{formatTransferAmount(t)}</b>
             </button>
           );
         })}
@@ -270,9 +278,24 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
   const [selection, choose] = useState("");
   const [retry, setRetry] = useState(0);
   const [snapshot, setSnapshot] = useState<Result>();
+  const [communityState, setCommunityState] = useState<{
+    key: string;
+    result: CommunityResult;
+  }>();
+  const [communityRetry, setCommunityRetry] = useState(0);
+  const communitySeq = useRef(0);
   const key = JSON.stringify([run.run_id, iso, method, caseId, retry]);
   const result = snapshot?.key === key ? snapshot : undefined;
   const { queue, data, error } = result || {};
+  const activeCaseId = data?.case_id ?? "";
+  const communityKey = activeCaseId
+    ? JSON.stringify([run.run_id, activeCaseId, iso, communityRetry])
+    : "";
+  const communityResult: CommunityResult | undefined = activeCaseId
+    ? communityState?.key === communityKey
+      ? communityState.result
+      : { status: "loading" }
+    : undefined;
   useEffect(() => {
     const control = new AbortController();
     const { signal } = control;
@@ -298,11 +321,43 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
     };
   }, [key, run.run_id, iso, method, caseId]);
 
+  useEffect(() => {
+    const seq = ++communitySeq.current;
+    if (!activeCaseId || !communityKey) {
+      setCommunityState(undefined);
+      return;
+    }
+    const control = new AbortController();
+    const { signal } = control;
+    setCommunityState({ key: communityKey, result: { status: "loading" } });
+    fetchCaseCommunities(run.run_id, activeCaseId, iso, { signal })
+      .then((res) => {
+        if (!signal.aborted && seq === communitySeq.current) {
+          setCommunityState({ key: communityKey, result: res });
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!signal.aborted && seq === communitySeq.current) {
+          setCommunityState({
+            key: communityKey,
+            result: {
+              status: "error",
+              endpoint: `/api/v1/runs/${encodeURIComponent(run.run_id)}/cases/${encodeURIComponent(activeCaseId)}/communities`,
+              message: message(err),
+            },
+          });
+        }
+      });
+    return () => control.abort();
+  }, [communityKey, run.run_id, activeCaseId, iso, communityRetry]);
+
   const selected = data?.transfers.some((t) => t.transfer_id === selection)
     ? selection
     : data?.evidence_ids.at(-1) || "";
-  const warnings = [...new Set([...run.warnings, ...(queue?.warnings ?? [])])].filter(
-    (w) => !w.startsWith("Rules only."),
+  const rankingWarnings = new Set(queue?.warnings ?? []);
+  const warnings = [...new Set(run.warnings)].filter(
+    (w) => !w.startsWith("Rules only.") && !rankingWarnings.has(w),
   );
   return (
     <>
@@ -365,6 +420,18 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
           )}
         </div>
       </div>
+      {queue && (
+        <div style={{ marginBottom: 14 }}>
+          <RankingStatusBanner
+            status={deriveRankingStatus({
+              requested_method: queue.requested_method,
+              method: queue.method,
+              model_version: data?.model_version ?? null,
+              warnings: queue.warnings,
+            })}
+          />
+        </div>
+      )}
       {warnings.map((w) => (
         <div className="notice" key={w}>
           <CircleAlert />
@@ -437,6 +504,21 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
         </aside>
       </div>
       {data && <Ledger data={data} selected={selected} choose={choose} />}
+      {data && communityResult && (
+        <div style={{ display: "grid", gap: 20, marginTop: 20 }}>
+          <CommunityPanel
+            result={communityResult}
+            onRetry={() => setCommunityRetry((r) => r + 1)}
+          />
+          {communityResult.status === "ready" && communityResult.data.trace && (
+            <MultiHopEvidence
+              trace={communityResult.data.trace}
+              selectedTransferId={selected}
+              onSelectTransfer={choose}
+            />
+          )}
+        </div>
+      )}
       {data && (
         <div className="run-meta">
           {data.run_id} · {data.case_id} · {data.model_version}

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Workspace } from "../../components/Workspace";
 import "./workspace.css";
+import "../../components/extended/extended.css";
 
 export const metadata = {
   title: "Investigation workspace · FreezeFrame",

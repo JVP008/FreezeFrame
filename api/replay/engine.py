@@ -33,6 +33,16 @@ class Account:
     maximum: int = 0
 
     def send(self, other: "Account", amount: int) -> None:
+        if isinstance(amount, bool) or not isinstance(amount, int):
+            raise ValueError("Transfer amount must be a strict integer in paise.")
+        if amount < 0:
+            raise ValueError("Transfer amount cannot be negative.")
+        if other is self:
+            raise ValueError("Self-transfers are not supported.")
+        if amount > self.balance:
+            raise ValueError("Insufficient funds for transfer.")
+        if amount == 0:
+            return
         # Marginal bounds for one payment. Account maxima cannot be added.
         share = self.disputed * amount / self.balance
         low = max(0, amount - (self.balance - self.minimum))
@@ -122,6 +132,12 @@ def check_example(example: Example, rows: Sequence[NormalizedTransfer]) -> None:
 def simulate(
     example: Example, rows: Sequence[NormalizedTransfer], amount: int, hold: datetime
 ) -> dict:
+    if not rows:
+        raise IncompleteLedger("Ledger history cannot be empty.")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+        raise ValueError("Onward transfer amount must be a non-negative strict integer in paise.")
+    if not isinstance(hold, datetime) or hold.tzinfo is None or hold.utcoffset() is None:
+        raise ValueError("Hold time must be a timezone-aware datetime.")
     accounts = {name: Account(balance) for name, balance in example.opening_paise.items()}
     accounts["X"] = Account()  # External exit counted exactly once.
     total = sum(example.opening_paise.values())

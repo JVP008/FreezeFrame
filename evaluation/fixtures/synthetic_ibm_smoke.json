@@ -1,0 +1,89 @@
+{
+  "fixture_note": "SYNTHETIC IBM-shaped transfer-coverage smoke fixture ONLY. Contains zero real AMLworld data.",
+  "is_synthetic": true,
+  "candidates_payload": {
+    "run_id": "synthetic-ibm-001",
+    "evaluation_id": "eval-synthetic-ibm-smoke",
+    "split": "synthetic_fixture",
+    "is_synthetic": true,
+    "source": "synthetic_fixture",
+    "context_start": "2026-03-01T00:00:00Z",
+    "context_end": "2026-03-02T00:00:00Z",
+    "as_of": "2026-03-03T00:00:00Z",
+    "source_metadata": {
+      "label": "SYNTHETIC_IBM_SHAPED_FIXTURE",
+      "description": "Demonstrates 24h context exclusion and transfer-level coverage strictly separated from ring metrics."
+    },
+    "candidates": [
+      {
+        "case_id": "ibm-cand-1",
+        "first_alert_at": "2026-03-02T05:10:00Z",
+        "anchor_accounts": ["001:00010", "002:00020"],
+        "core_accounts": ["001:00010", "002:00020"],
+        "evidence_ids": ["CTX-T1", "WIN-T1"],
+        "features": {"distinct_senders": 2},
+        "evidence_available_at": {
+          "CTX-T1": "2026-03-01T12:00:00Z",
+          "WIN-T1": "2026-03-02T05:10:00Z"
+        }
+      },
+      {
+        "case_id": "ibm-cand-2",
+        "first_alert_at": "2026-03-02T08:00:00Z",
+        "anchor_accounts": ["003:00030"],
+        "core_accounts": ["003:00030", "004:00040"],
+        "evidence_ids": ["WIN-NEG"],
+        "features": {"distinct_senders": 4},
+        "evidence_available_at": {
+          "WIN-NEG": "2026-03-02T08:00:00Z"
+        }
+      }
+    ]
+  },
+  "answer_key_payload": {
+    "answer_key_id": "synthetic-ibm-key",
+    "is_synthetic": true,
+    "labeled_transfers": [
+      {"transfer_id": "CTX-T1", "available_at": "2026-03-01T12:00:00Z", "is_positive": true},
+      {"transfer_id": "WIN-T1", "available_at": "2026-03-02T05:10:00Z", "is_positive": true},
+      {"transfer_id": "WIN-T2", "available_at": "2026-03-02T14:00:00Z", "is_positive": true}
+    ]
+  },
+  "rankings_payload": {
+    "methods": {
+      "sender_count": {
+        "requested_method": "sender_count",
+        "actual_method": "sender_count",
+        "as_of": "2026-03-03T00:00:00Z",
+        "model_version": "sender-count-v1",
+        "scores": [
+          {"case_id": "ibm-cand-1", "score": 2},
+          {"case_id": "ibm-cand-2", "score": 4}
+        ]
+      },
+      "rules": {
+        "requested_method": "rules",
+        "actual_method": "rules",
+        "as_of": "2026-03-03T00:00:00Z",
+        "model_version": "relay-rules-v1",
+        "scores": [
+          {"case_id": "ibm-cand-1", "score": 2},
+          {"case_id": "ibm-cand-2", "score": 1}
+        ]
+      },
+      "model": {
+        "requested_method": "model",
+        "actual_method": "rules",
+        "as_of": "2026-03-03T00:00:00Z",
+        "model_version": "relay-rules-v1",
+        "model_available": false,
+        "fallback_used": true,
+        "fallback_reason": "Frozen custom model artifact unavailable in offline smoke fixture.",
+        "scores": [
+          {"case_id": "ibm-cand-1", "score": 2},
+          {"case_id": "ibm-cand-2", "score": 1}
+        ]
+      }
+    }
+  }
+}

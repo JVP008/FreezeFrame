@@ -1,0 +1,121 @@
+{
+  "fixture_note": "SYNTHETIC AT-05 smoke fixture ONLY. Contains zero real, private, or holdout data.",
+  "is_synthetic": true,
+  "candidates_payload": {
+    "run_id": "synthetic-at05-001",
+    "evaluation_id": "eval-synthetic-at05-custom",
+    "split": "synthetic_fixture",
+    "is_synthetic": true,
+    "source": "synthetic_fixture",
+    "window_start": "2026-02-01T10:00:00Z",
+    "window_end": "2026-02-01T12:00:00Z",
+    "as_of": "2026-02-01T12:00:00Z",
+    "source_metadata": {
+      "label": "SYNTHETIC_FIXTURE_NOT_BENCHMARK",
+      "description": "Two UTC hours demonstrating duplicate ring credit, legitimate merchant hour, and model fallback."
+    },
+    "candidates": [
+      {
+        "case_id": "case-r1-a",
+        "first_alert_at": "2026-02-01T10:05:00Z",
+        "anchor_accounts": ["SYN-A1", "SYN-B1"],
+        "core_accounts": ["SYN-A1", "SYN-B1", "SYN-C1"],
+        "evidence_ids": ["ST-01", "ST-02"],
+        "features": {"distinct_senders": 3, "relay_hops": 2},
+        "evidence_available_at": {
+          "ST-01": "2026-02-01T10:03:00Z",
+          "ST-02": "2026-02-01T10:05:00Z"
+        }
+      },
+      {
+        "case_id": "case-r1-dup",
+        "first_alert_at": "2026-02-01T10:20:00Z",
+        "anchor_accounts": ["SYN-A1", "SYN-B1"],
+        "core_accounts": ["SYN-A1", "SYN-B1", "SYN-C1"],
+        "evidence_ids": ["ST-02", "ST-03"],
+        "features": {"distinct_senders": 2, "relay_hops": 2},
+        "evidence_available_at": {
+          "ST-02": "2026-02-01T10:05:00Z",
+          "ST-03": "2026-02-01T10:20:00Z"
+        }
+      },
+      {
+        "case_id": "case-merch-1",
+        "first_alert_at": "2026-02-01T11:10:00Z",
+        "anchor_accounts": ["SYN-MERCH"],
+        "core_accounts": ["SYN-MERCH", "SYN-SETTLE"],
+        "evidence_ids": ["SM-01", "SM-02"],
+        "features": {"distinct_senders": 6, "relay_hops": 1},
+        "evidence_available_at": {
+          "SM-01": "2026-02-01T11:05:00Z",
+          "SM-02": "2026-02-01T11:10:00Z"
+        }
+      }
+    ]
+  },
+  "answer_key_payload": {
+    "answer_key_id": "synthetic-at05-key",
+    "is_synthetic": true,
+    "planted_rings": [
+      {
+        "ring_id": "SYN-RING-01",
+        "core_accounts": ["SYN-A1", "SYN-B1", "SYN-C1"],
+        "marked_transfer_ids": ["ST-01", "ST-02", "ST-03"],
+        "pattern_type": "relay"
+      },
+      {
+        "ring_id": "SYN-RING-02",
+        "core_accounts": ["SYN-X1", "SYN-Y1", "SYN-Z1"],
+        "marked_transfer_ids": ["SX-01", "SX-02"],
+        "pattern_type": "loop"
+      }
+    ],
+    "legitimate_hours": [
+      {
+        "hour_utc": "2026-02-01T11:00:00Z",
+        "control_type": "merchant",
+        "control_id": "SYN-MERCH-CTRL-01"
+      }
+    ]
+  },
+  "rankings_payload": {
+    "methods": {
+      "sender_count": {
+        "requested_method": "sender_count",
+        "actual_method": "sender_count",
+        "as_of": "2026-02-01T12:00:00Z",
+        "model_version": "sender-count-v1",
+        "scores": [
+          {"case_id": "case-r1-a", "score": 3},
+          {"case_id": "case-r1-dup", "score": 2},
+          {"case_id": "case-merch-1", "score": 6}
+        ]
+      },
+      "rules": {
+        "requested_method": "rules",
+        "actual_method": "rules",
+        "as_of": "2026-02-01T12:00:00Z",
+        "model_version": "relay-rules-v1",
+        "scores": [
+          {"case_id": "case-r1-a", "score": 2},
+          {"case_id": "case-r1-dup", "score": 1},
+          {"case_id": "case-merch-1", "score": 1}
+        ]
+      },
+      "model": {
+        "requested_method": "model",
+        "actual_method": "rules",
+        "as_of": "2026-02-01T12:00:00Z",
+        "model_version": "relay-rules-v1",
+        "model_available": false,
+        "fallback_used": true,
+        "fallback_reason": "Trained LightGBM model artifact unavailable in offline smoke fixture.",
+        "scores": [
+          {"case_id": "case-r1-a", "score": 2},
+          {"case_id": "case-r1-dup", "score": 1},
+          {"case_id": "case-merch-1", "score": 1}
+        ]
+      }
+    }
+  }
+}

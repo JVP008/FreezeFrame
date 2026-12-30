@@ -1,11 +1,15 @@
+import { formatOriginalAmount } from "./formatters";
+
 export const api = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-export const money = (paise: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(paise / 100);
+export const money = (paise?: number | null) =>
+  typeof paise === "number" && Number.isFinite(paise)
+    ? new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(paise / 100)
+    : "N/A";
 export function explain(text: string) {
   return text.replace(/\((\d+) paise\)/g, (_, amount) => "(" + money(+amount) + ")");
 }
@@ -24,11 +28,19 @@ export const day = (iso: string) =>
 
 export type Run = {
   run_id: string;
+  source?: string;
   source_name: string;
   window_start: string;
   window_end: string;
   status: string;
-  counts: { accepted_rows: number; duplicate_rows: number };
+  counts: {
+    received_rows?: number;
+    valid_rows?: number;
+    accepted_rows: number;
+    duplicate_rows: number;
+    rejected_rows?: number;
+    persisted_rows?: number;
+  };
   assumptions: string[];
   warnings: string[];
 };
@@ -52,7 +64,18 @@ export type Transfer = {
   transfer_id: string;
   sender_id: string;
   receiver_id: string;
-  amount_paise: number;
+  amount_paise?: number | null;
+  currency?: string | null;
+  paid_minor?: number | null;
+  paid_currency?: string | null;
+  paid_currency_scale?: number | null;
+  received_minor?: number | null;
+  received_currency?: string | null;
+  received_currency_scale?: number | null;
+  paid_raw?: string | null;
+  received_raw?: string | null;
+  source_row_id?: string | null;
+  observed_at_assumed?: boolean;
   occurred_at: string;
   observed_at: string;
   available_at: string;
@@ -100,6 +123,75 @@ export type Replay =
       assumptions: string[];
     };
 
+export type SampleOption = {
+  id: string;
+  label: string;
+  source: string;
+  is_synthetic: boolean;
+  available: boolean;
+  description?: string;
+};
+
+export type CurrencyBucketTotal = {
+  row_count: number;
+  exact_decimal_sum: string;
+};
+
+export type SampleLoadResponse = {
+  run_id: string;
+  sample_id: string;
+  is_synthetic: boolean;
+  source: string;
+  counts: {
+    received_rows?: number;
+    valid_rows?: number;
+    accepted_rows: number;
+    duplicate_rows: number;
+    rejected_rows?: number;
+    persisted_rows?: number;
+  };
+  warnings: string[];
+  paid_by_currency: Record<string, CurrencyBucketTotal | string | number>;
+  received_by_currency: Record<string, CurrencyBucketTotal | string | number>;
+  cross_currency_rows: number;
+  timestamp_assumption: string;
+};
+
+/**
+ * Format a transfer amount in its ORIGINAL currency and scale without FX conversion.
+ * Supports legacy INR `amount_paise` rows and IBM multi-currency/cross-currency rows.
+ */
+export function formatTransferAmount(t: Transfer): string {
+  const paidCurrency = t.paid_currency ?? t.currency ?? (t.amount_paise != null ? "INR" : null);
+  const paidMinor = t.paid_minor ?? t.amount_paise ?? null;
+  const paidScale = t.paid_currency_scale ?? 2;
+  const paidStr = formatOriginalAmount({
+    minorUnits: paidMinor,
+    rawDecimal: t.paid_raw,
+    currency: paidCurrency,
+    scale: paidScale,
+  });
+
+  const recvCurrency = t.received_currency ?? null;
+  const recvMinor = t.received_minor ?? null;
+  const recvScale = t.received_currency_scale ?? 2;
+  const hasDistinctReceived =
+    recvCurrency !== null &&
+    (paidCurrency === null ||
+      recvCurrency.trim().toUpperCase() !== paidCurrency.trim().toUpperCase() ||
+      (recvMinor !== null && paidMinor !== null && recvMinor !== paidMinor) ||
+      (Boolean(t.received_raw) && Boolean(t.paid_raw) && t.received_raw !== t.paid_raw));
+
+  if (!hasDistinctReceived) return paidStr;
+  const recvStr = formatOriginalAmount({
+    minorUnits: recvMinor,
+    rawDecimal: t.received_raw,
+    currency: recvCurrency,
+    scale: recvScale,
+  });
+  return `${paidStr} → ${recvStr}`;
+}
+
 export function message(err: unknown) {
   if (err instanceof TypeError) return "API unreachable. Check FastAPI at " + api + " and retry.";
   return err instanceof Error ? err.message : "Unable to load data.";
@@ -128,13 +220,27 @@ export function post<T>(path: string, body: object, signal?: AbortSignal) {
     signal,
   });
 }
-export async function upload(file: File) {
+export async function upload(file: File, signal?: AbortSignal) {
   if (file.size > 10 * 1024 * 1024) throw new Error("CSV exceeds the 10 MiB upload limit.");
   const body = new FormData();
   body.set("file", file);
-  const run = await request<Run>("/runs", { method: "POST", body });
+  const run = await request<Run>("/runs", { method: "POST", body, signal });
   if (run.status !== "ready" || !run.window_end) throw new Error("No usable transfers in this file.");
   return run;
+}
+
+export async function fetchSamples(signal?: AbortSignal): Promise<SampleOption[]> {
+  const data = await request<SampleOption[] | { samples: SampleOption[] }>("/samples", { signal });
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.samples)) return data.samples;
+  return [];
+}
+
+export function loadSampleById(sampleId: string, signal?: AbortSignal): Promise<SampleLoadResponse> {
+  return request<SampleLoadResponse>("/samples/" + encodeURIComponent(sampleId) + "/load", {
+    method: "POST",
+    signal,
+  });
 }
 
 export const casePath = (run: string, id?: string) =>
@@ -152,7 +258,7 @@ export const transferText = (t: Transfer) =>
   " → " +
   t.receiver_id +
   " · " +
-  money(t.amount_paise) +
+  formatTransferAmount(t) +
   " · " +
   time(t.occurred_at);
 // Share in-flight synthetic uploads across Strict Mode mounts and tab switches.
