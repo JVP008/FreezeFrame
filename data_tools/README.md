@@ -6,7 +6,7 @@ Seeded synthetic transfer generator and strict CSV contract validator for Freeze
 
 ## Status
 
-- **IBM HI-Small access:** **Unverified** (no Kaggle download or local IBM HI-Small file confirmed in this environment).
+- **IBM HI-Small access:** **Verified locally** (gitignored under `local_data/ibm/HI-Small/`; `HI-Small_Trans.csv`, `HI-Small_accounts.csv`, and `HI-Small_Patterns.txt` present and SHA-256 verified against the frozen Phase E manifest; raw data is never committed).
 - **Synthetic scenarios (stdlib only):** `legitimate_merchant`, `fast_settling_merchant` (hard negative), and `mule_relay` (optional later closing loop).
 
 ## Usage
