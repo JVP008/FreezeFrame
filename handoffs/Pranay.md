@@ -12,6 +12,14 @@
 
 <!-- Pranay or their assistant adds the newest entry below this comment. Keep previous entries intact. -->
 
+### 2026-12-30 03:05 UTC · Live explorer · Ready for integration review
+
+- **Code** — [188e83e](https://github.com/JVP008/FreezeFrame/commit/188e83ea0944c628d1a48de03b8cdba1393facb0) on feature/pranay-live-investigation, based on main 2f30317 (merged #17). The live interface is at /explorer.
+- **Changed** — Connected /explorer to the CSV, case, review, report and replay APIs. Added a time-filtered Cytoscape network and ledger, keyboard controls, a merchant comparison, a separate hold simulator and a print view for PDF. Updated the README, frontend dependencies, fonts and browser tests. Preserved the homepage showcase. Used Charu’s exact contracts/merchant.csv from c7a3800. The comparison adds one fictional seller payout in memory.
+- **Checks** — 155 backend tests passed with one existing Starlette warning. npm audit, typecheck and production build passed. Eight Playwright tests passed twice against the local production build with Chrome. Initial tests caught an early tab switch being reset on sample load and an ambiguous error selector. Both were fixed. Checked 1360 px and 390 px layouts, dark theme and a one-page PDF at 09:10.
+- **Scope** — Synthetic INR examples, first 100 ranked cases, fresh sample on reload. The simulator uses only dispute-v1. Trained model, IBM loading, full evaluation and second-laptop offline testing remain unverified.
+- **Next** — Vedant and Jayesh should coordinate explorer and timeline edits before integrating. Anuja can repeat AT-03 and AT-04 on the preview, including rewind from 09:10 to 09:08 and the ₹7,200 edit. Charu should confirm the merchant control before the dataset branches are combined.
+
 ### 2026-12-29 18:12 UTC · Backend ready for integration on feature/pranay-ingestion
 
 - **Tested code** — [e3a3a94](https://github.com/JVP008/FreezeFrame/commit/e3a3a9448be1384c9509ec0cf686948d2e843247) includes the dashboard from main at 21bed1c. Use the [API examples](https://github.com/JVP008/FreezeFrame/blob/e3a3a9448be1384c9509ec0cf686948d2e843247/contracts/api_examples.json) and the run instructions in that revision. Use fresh run and review IDs from your own requests.
