@@ -9,7 +9,10 @@
  *   providing clean forward-compatible types for graph/ML/IBM/evaluation sprints.
  */
 
-export const DEFAULT_API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export const hostedDemo = process.env.NEXT_PUBLIC_HOSTED_DEMO === "1";
+export const DEFAULT_API_BASE = hostedDemo
+  ? ""
+  : process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 /** Discriminated union preventing silent fallback to fabricated data. */
 export type ApiAvailabilityResult<T> =
@@ -344,7 +347,7 @@ export async function fetchWithAvailability<T>(
     }
     const msg =
       err instanceof TypeError
-        ? `API unreachable at ${baseUrl}. Start FastAPI locally and retry.`
+        ? (baseUrl ? `API unreachable at ${baseUrl}. Start FastAPI locally and retry.` : "The demo is temporarily unavailable. Please retry.")
         : err instanceof Error
           ? err.message
           : "Unexpected request error.";

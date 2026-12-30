@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { hostedDemo } from "../lib/extended-api";
 import { createPortal } from "react-dom";
 import { Check, ClipboardPenLine, Download, Printer, X } from "lucide-react";
 import {
@@ -220,7 +221,9 @@ export function ReviewTools({ data }: { data: Snapshot }) {
               placeholder="What evidence supports this decision?"
             />
           </label>
-          <p>Saved for this case, cutoff and ranking method only.</p>
+          <p>{hostedDemo
+            ? "Public demo. Saved notes are stored on the server. Use fictional details only."
+            : "Saved for this case, cutoff and ranking method only."}</p>
           {error && <p role="alert">{error}</p>}
           <button type="submit" className="primary" disabled={busy || !reason.trim()}>
             <Check />
