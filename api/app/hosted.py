@@ -27,13 +27,17 @@ def parse_demo(data: bytes, *, filename: str, max_bytes: int):
 
 
 def create_app():
-    if not all((SITE / name).is_file() for name in ("index.html", "explorer.html")):
+    if not all((SITE / name).is_file() for name in ("index.html", "explorer.html", "patterns.html")):
         raise RuntimeError("Build web with NEXT_PUBLIC_HOSTED_DEMO=1 before starting the demo.")
     app.dependency_overrides[get_csv_ingestor] = lambda: parse_demo
 
     @app.get("/explorer", include_in_schema=False)
     def explorer():
         return FileResponse(SITE / "explorer.html")
+
+    @app.get("/patterns", include_in_schema=False)
+    def patterns():
+        return FileResponse(SITE / "patterns.html")
 
     app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
     return app
