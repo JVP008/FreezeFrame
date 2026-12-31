@@ -1,6 +1,6 @@
 import cytoscape from "cytoscape";
-import { useEffect, useRef } from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Maximize, Minus, Plus, X } from "lucide-react";
 import { money, type Snapshot } from "../lib/case";
 
 type Props = {
@@ -11,7 +11,16 @@ type Props = {
   active: boolean;
 };
 
-function elements(data: Snapshot) {
+type LayoutMode = "layered" | "force" | "circle";
+
+type HoverInfo = {
+  x: number;
+  y: number;
+  title: string;
+  detail: string;
+} | null;
+
+function computeNodePositions(data: Snapshot) {
   const [a, b] = data.anchor_accounts;
   const sources = new Set(data.transfers.filter((t) => t.receiver_id === a).map((t) => t.sender_id));
   const targets = new Set(data.transfers.filter((t) => t.sender_id === b).map((t) => t.receiver_id));
@@ -22,12 +31,18 @@ function elements(data: Snapshot) {
   columns.forEach((nodes, i) =>
     nodes.forEach(({ id }, n) => position.set(id, { x: i * 221, y: (n - (nodes.length - 1) / 2) * 90 })),
   );
+  return { position, targets, layer };
+}
+
+function elements(data: Snapshot) {
+  const { position, targets, layer } = computeNodePositions(data);
   return [
     ...data.nodes.map(({ id }) => ({
       position: position.get(id),
       classes: data.anchor_accounts.includes(id) ? "relay" : targets.has(id) ? "recipient" : "",
       data: {
         id: "n:" + id,
+        accountId: id,
         label: id.length > 10 ? id.slice(0, 8) + "…" : id,
         w: Math.max(56, Math.min(120, 14 + id.length * 11)),
       },
@@ -42,6 +57,8 @@ function elements(data: Snapshot) {
         ref: t.transfer_id,
         source: "n:" + t.sender_id,
         target: "n:" + t.receiver_id,
+        sender: t.sender_id,
+        receiver: t.receiver_id,
         label: t.transfer_id.length > 12 ? t.transfer_id.slice(0, 10) + "…" : t.transfer_id,
         amount: money(t.amount_paise),
       },
@@ -52,7 +69,17 @@ function elements(data: Snapshot) {
 export function Network({ data, selected, choose, dark, active }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const graph = useRef<cytoscape.Core | null>(null);
-  const fit = () => graph.current?.fit(undefined, 34);
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
+
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("layered");
+  const [focusedAccount, setFocusedAccount] = useState<string | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<HoverInfo>(null);
+
+  const fit = useCallback(() => {
+    graph.current?.fit(undefined, 34);
+  }, []);
+
   function zoom(factor: number) {
     const cy = graph.current;
     if (cy)
@@ -61,6 +88,20 @@ export function Network({ data, selected, choose, dark, active }: Props) {
         renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
       });
   }
+
+  const focusedTransfers = useMemo(() => {
+    if (!focusedAccount) return { incoming: [], outgoing: [] };
+    return {
+      incoming: data.transfers.filter((t) => t.receiver_id === focusedAccount),
+      outgoing: data.transfers.filter((t) => t.sender_id === focusedAccount),
+    };
+  }, [data.transfers, focusedAccount]);
+
+  useEffect(() => {
+    setFocusedAccount(null);
+    setHoverInfo(null);
+  }, [data]);
+
   useEffect(() => {
     if (!active) return;
     const surface = dark ? "#15241f" : "#f8fbfa",
@@ -91,6 +132,8 @@ export function Network({ data, selected, choose, dark, active }: Props) {
             color: ink,
             "font-size": 17,
             "font-weight": 600,
+            "transition-property": "opacity, border-color, border-width",
+            "transition-duration": 150,
           },
         },
         {
@@ -114,6 +157,21 @@ export function Network({ data, selected, choose, dark, active }: Props) {
           style: { "background-color": dark ? "#2e4740" : "#dbf3ea", "border-color": "#76bba4" },
         },
         {
+          selector: "node.focused",
+          style: {
+            "border-color": green,
+            "border-width": 3.2,
+            "underlay-color": green,
+            "underlay-opacity": 0.22,
+            "underlay-padding": 8,
+            "underlay-shape": "round-rectangle",
+          },
+        },
+        {
+          selector: "node.dimmed",
+          style: { opacity: 0.28 },
+        },
+        {
           selector: "edge",
           style: {
             label: "data(label)",
@@ -131,6 +189,8 @@ export function Network({ data, selected, choose, dark, active }: Props) {
             "font-weight": 500,
             color: ink,
             "text-rotation": "autorotate",
+            "transition-property": "opacity, width, line-color",
+            "transition-duration": 150,
           },
         },
         {
@@ -146,6 +206,10 @@ export function Network({ data, selected, choose, dark, active }: Props) {
           },
         },
         {
+          selector: "edge.dimmed",
+          style: { opacity: 0.18 },
+        },
+        {
           selector: "edge.focus",
           style: {
             label: "data(amount)",
@@ -156,12 +220,59 @@ export function Network({ data, selected, choose, dark, active }: Props) {
             "target-arrow-color": green,
             width: 4,
             "z-index": 10,
+            opacity: 1,
           },
         },
       ],
     });
     graph.current = cy;
-    cy.on("tap", "edge", (e) => choose(e.target.data("ref")));
+
+    cy.on("tap", "edge", (e) => {
+      chooseRef.current(e.target.data("ref"));
+    });
+
+    cy.on("tap", "node", (e) => {
+      const acct = e.target.data("accountId") as string;
+      setFocusedAccount((prev) => (prev === acct ? null : acct));
+    });
+
+    cy.on("tap", (e) => {
+      if (e.target === cy) {
+        setFocusedAccount(null);
+      }
+    });
+
+    cy.on("mouseover", "edge", (e) => {
+      if (holder.current) holder.current.style.cursor = "pointer";
+      const pos = e.renderedPosition;
+      const d = e.target.data();
+      setHoverInfo({
+        x: pos.x,
+        y: pos.y,
+        title: `${d.ref} · ${d.sender} → ${d.receiver}`,
+        detail: `${d.amount} · Click to inspect`,
+      });
+    });
+
+    cy.on("mouseover", "node", (e) => {
+      if (holder.current) holder.current.style.cursor = "pointer";
+      const pos = e.renderedPosition;
+      const acct = e.target.data("accountId") as string;
+      const inCount = e.target.incomers("edge").length;
+      const outCount = e.target.outgoers("edge").length;
+      setHoverInfo({
+        x: pos.x,
+        y: pos.y,
+        title: `Account ${acct}`,
+        detail: `${inCount} in · ${outCount} out · Click to focus`,
+      });
+    });
+
+    cy.on("mouseout", "node, edge", () => {
+      if (holder.current) holder.current.style.cursor = "grab";
+      setHoverInfo(null);
+    });
+
     const resize = new ResizeObserver(() => {
       cy.resize();
       fit();
@@ -172,12 +283,73 @@ export function Network({ data, selected, choose, dark, active }: Props) {
       cy.destroy();
       graph.current = null;
     };
-  }, [data, choose, dark, active]);
+  }, [data, dark, active, fit]);
+
   useEffect(() => {
     const cy = graph.current;
-    cy?.edges().removeClass("focus");
-    cy?.getElementById("t:" + selected).addClass("focus");
+    if (!cy) return;
+    cy.edges().removeClass("focus");
+    if (selected) {
+      cy.getElementById("t:" + selected).addClass("focus");
+    }
   }, [data, selected, dark, active]);
+
+  useEffect(() => {
+    const cy = graph.current;
+    if (!cy) return;
+    cy.elements().removeClass("focused dimmed");
+    if (!focusedAccount) return;
+
+    const target = cy.getElementById("n:" + focusedAccount);
+    if (target.empty()) return;
+
+    const neighborhood = target.closedNeighborhood();
+    cy.elements().not(neighborhood).addClass("dimmed");
+    target.addClass("focused");
+  }, [focusedAccount, data, dark, active]);
+
+  const applyLayout = useCallback(
+    (mode: LayoutMode) => {
+      setLayoutMode(mode);
+      const cy = graph.current;
+      if (!cy) return;
+
+      if (mode === "layered") {
+        const { position } = computeNodePositions(data);
+        const positionMap = Object.fromEntries(
+          Array.from(position.entries(), ([id, coords]) => [`n:${id}`, coords]),
+        );
+        cy.layout({
+          name: "preset",
+          positions: positionMap,
+          fit: true,
+          padding: 34,
+          animate: true,
+          animationDuration: 260,
+        }).run();
+      } else if (mode === "force") {
+        cy.layout({
+          name: "cose",
+          fit: true,
+          padding: 40,
+          animate: true,
+          animationDuration: 320,
+          nodeRepulsion: () => 5500,
+          idealEdgeLength: () => 110,
+        }).run();
+      } else {
+        cy.layout({
+          name: "circle",
+          fit: true,
+          padding: 38,
+          animate: true,
+          animationDuration: 260,
+        }).run();
+      }
+    },
+    [data],
+  );
+
   return (
     <div className="canvas">
       <div
@@ -185,6 +357,65 @@ export function Network({ data, selected, choose, dark, active }: Props) {
         className="graph"
         aria-label="Directed transfer graph. Select a transfer in the ledger for keyboard access."
       />
+
+      <div className="ff-graph-controls" role="group" aria-label="Graph layout">
+        {(["layered", "force", "circle"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={layoutMode === mode ? "is-active" : undefined}
+            aria-pressed={layoutMode === mode}
+            onClick={() => applyLayout(mode)}
+          >
+            {mode === "layered" ? "Layered" : mode === "force" ? "Force" : "Circle"}
+          </button>
+        ))}
+      </div>
+
+      {focusedAccount && (
+        <div className="ff-node-focus" role="status" aria-label="Focused account">
+          <div className="ff-node-focus-head">
+            <strong>Account {focusedAccount}</strong>
+            <span>
+              {focusedTransfers.incoming.length} in · {focusedTransfers.outgoing.length} out
+            </span>
+            <button
+              type="button"
+              className="ff-node-clear"
+              aria-label="Clear account focus"
+              onClick={() => setFocusedAccount(null)}
+            >
+              <X />
+            </button>
+          </div>
+          {(focusedTransfers.incoming.length > 0 || focusedTransfers.outgoing.length > 0) && (
+            <div className="ff-node-chips">
+              {[...focusedTransfers.incoming, ...focusedTransfers.outgoing].map((t) => (
+                <button
+                  key={t.transfer_id}
+                  type="button"
+                  className={selected === t.transfer_id ? "is-active" : undefined}
+                  onClick={() => choose(t.transfer_id)}
+                >
+                  {t.transfer_id} ({t.sender_id}→{t.receiver_id})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {hoverInfo && (
+        <div
+          className="ff-graph-tooltip"
+          style={{ left: hoverInfo.x, top: hoverInfo.y }}
+          aria-hidden="true"
+        >
+          <strong>{hoverInfo.title}</strong>
+          <span>{hoverInfo.detail}</span>
+        </div>
+      )}
+
       <div className="ff-zoom">
         <button aria-label="Zoom in" onClick={() => zoom(1.2)}>
           <Plus />
