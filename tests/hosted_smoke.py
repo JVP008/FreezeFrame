@@ -9,7 +9,7 @@ def test_hosted_site(tmp_path, monkeypatch):
     monkeypatch.setenv("FREEZEFRAME_DB", str(tmp_path / "smoke.duckdb"))
     with TestClient(create_app()) as client:
         assert client.get("/health").json() == {"status": "ok", "sample_rows": 8}
-        for route in ("/", "/explorer"):
+        for route in ("/", "/explorer", "/patterns", "/patterns?pattern=circular-transactions"):
             page = client.get(route)
             assert page.status_code == 200
             assert "text/html" in page.headers["content-type"]
