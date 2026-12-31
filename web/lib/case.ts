@@ -1,6 +1,7 @@
 import { formatOriginalAmount } from "./formatters";
+import { DEFAULT_API_BASE as api } from "./extended-api";
 
-export const api = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export { api };
 export const money = (paise?: number | null) =>
   typeof paise === "number" && Number.isFinite(paise)
     ? new Intl.NumberFormat("en-IN", {
@@ -193,7 +194,10 @@ export function formatTransferAmount(t: Transfer): string {
 }
 
 export function message(err: unknown) {
-  if (err instanceof TypeError) return "API unreachable. Check FastAPI at " + api + " and retry.";
+  if (err instanceof TypeError) {
+    return api ? "API unreachable. Check FastAPI at " + api + " and retry."
+      : "The demo is temporarily unavailable. Please retry.";
+  }
   return err instanceof Error ? err.message : "Unable to load data.";
 }
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {

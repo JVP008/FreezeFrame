@@ -33,3 +33,46 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
+      - name: Build the public demo
+        working-directory: web
+        env:
+          NEXT_PUBLIC_HOSTED_DEMO: "1"
+        run: npm run build
+      - name: Verify the exported site and synthetic-only API
+        run: python -m pytest -q tests/hosted_smoke.py
+
+  deploy-railway:
+    needs: sample-flow
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'JVP008/FreezeFrame'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: freezeframe-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli@5.91.2
+      - name: Package the tested revision
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          git archive HEAD Dockerfile .dockerignore api contracts data_tools evaluation web | tar -x -C "$RUNNER_TEMP/release"
+      - name: Deploy only if this is still the main branch tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "Skipping superseded revision $GITHUB_SHA"
+            exit 0
+          fi
+          test -n "$RAILWAY_TOKEN"
+          cd "$RUNNER_TEMP/release"
+          railway up --service freezeframe --environment production --ci -m "main $GITHUB_SHA"
+          curl --fail --retry 4 --retry-all-errors --silent --show-error https://freezeframe-production.up.railway.app/health

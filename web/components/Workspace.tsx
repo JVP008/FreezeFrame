@@ -16,6 +16,7 @@ import {
 } from "../lib/case";
 import {
   DEFAULT_DATASET_SOURCES,
+  hostedDemo,
   fetchEvaluations,
   type ApiAvailabilityResult,
   type DatasetSourceId,
@@ -274,7 +275,10 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
     const ibmSample = availableSamples.find(
       (s) => s.id === IBM_SYNTHETIC_SAMPLE_ID && s.available,
     );
-    return DEFAULT_DATASET_SOURCES.map((src) => {
+    const sources = hostedDemo
+      ? DEFAULT_DATASET_SOURCES.filter((src) => src.id !== "custom_csv")
+      : DEFAULT_DATASET_SOURCES;
+    return sources.map((src) => {
       if (src.id !== "ibm_hi_small") return src;
       if (!ibmSample) return src;
       return {
@@ -346,26 +350,32 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
             <button className="icon" onClick={switchTheme} aria-label="Toggle theme">
               {dark ? <Sun /> : <Moon />}
             </button>
-            <input
-              hidden
-              type="file"
-              accept=".csv,text/csv"
-              aria-label="Transaction CSV"
-              ref={input}
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                if (file) void load(file);
-                e.currentTarget.value = "";
-              }}
-            />
-            <button
-              disabled={busy}
-              className="primary"
-              onClick={() => input.current?.click()}
-              title="Synthetic INR transactions · CSV up to 10 MiB"
-            >
-              <FileUp /> {busy ? "Loading…" : "Upload CSV"}
-            </button>
+            {hostedDemo ? (
+              <span title="Use fictional details only, including in review notes.">Synthetic demo</span>
+            ) : (
+              <>
+                <input
+                  hidden
+                  type="file"
+                  accept=".csv,text/csv"
+                  aria-label="Transaction CSV"
+                  ref={input}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    if (file) void load(file);
+                    e.currentTarget.value = "";
+                  }}
+                />
+                <button
+                  disabled={busy}
+                  className="primary"
+                  onClick={() => input.current?.click()}
+                  title="Synthetic INR transactions · CSV up to 10 MiB"
+                >
+                  <FileUp /> {busy ? "Loading…" : "Upload CSV"}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -399,6 +409,7 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
               <FileSpreadsheet />
               {busy
                 ? "Opening the synthetic example…"
+                : hostedDemo ? "Couldn’t open the synthetic demo. Reload to retry."
                 : "Start FastAPI and retry, or upload a synthetic CSV."}
             </div>
           )}

@@ -18,6 +18,16 @@ Follow its team-workspace instructions, read my latest handoff and today's task,
 then verify the code before editing. Update only my own log in the notes checkout.
 ```
 
+## Railway demo
+
+Open the [showcase](https://freezeframe-production.up.railway.app/) or [live explorer](https://freezeframe-production.up.railway.app/explorer). Use fictional data only. This shared prototype stores review notes on the server. The hosted API accepts only the bundled CSV examples and the synthetic IBM sample. Use the local setup below to try other synthetic CSVs.
+
+The root Dockerfile exports Next.js with `NEXT_PUBLIC_HOSTED_DEMO=1` and serves it from FastAPI on the same origin. Run one replica and one Uvicorn worker for DuckDB. Mount a persistent volume at `/data`, set `FREEZEFRAME_DB=/data/demo.duckdb` and `PORT=8080`, and set the service health check to `/health`. The domain targets port 8080. Keep raw datasets and private model artifacts out of the image.
+
+The Foundation workflow tests pull requests without deployment credentials. After those changes reach `main`, a successful push workflow deploys the tested revision using the production project token in the `RAILWAY_TOKEN` Actions secret. Leave native Railway Git autodeploy off to prevent duplicate releases. Roll back with a revert PR, or restore a previous successful deployment in Railway for an urgent demo fix. A code rollback does not restore database contents.
+
+To test the hosted build locally, run `npm ci` in `web`, set `NEXT_PUBLIC_HOSTED_DEMO=1` for `npm run build`, then run `python -m pytest -q tests/hosted_smoke.py` from the repository root with the API dependencies installed. Unset the variable before building the normal local app.
+
 ## Run FreezeFrame locally
 
 Use Python 3.13 and Node.js 26 with npm. Start in the repository root. No keys or external database server are needed. Install packages once with internet access.
