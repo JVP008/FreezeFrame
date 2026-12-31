@@ -44,7 +44,7 @@ export function DatasetSourceSelector({
   onSelect,
   sources = DEFAULT_DATASET_SOURCES,
   disabled = false,
-  title = "Dataset source",
+  title = "Data source",
 }: DatasetSourceSelectorProps) {
   const selected = sources.find((s) => s.id === selectedId);
   const unavailableSources = sources.filter((s) => !s.available);
@@ -58,13 +58,13 @@ export function DatasetSourceSelector({
             {title}
           </h2>
           <p className="ffx-subtitle">
-            Each run stays isolated. Switching sources never merges transactions or mixes currencies.
+            Each upload stays separate — currencies are never mixed.
           </p>
         </div>
         {selected && (
           <div className="ffx-badges">
             <span className={selected.isSynthetic ? "ffx-badge ffx-badge-warning" : "ffx-badge"}>
-              {selected.isSynthetic ? "Synthetic data" : "User / local source"}
+              {selected.isSynthetic ? "Demo data" : "Your file"}
             </span>
           </div>
         )}
@@ -94,17 +94,13 @@ export function DatasetSourceSelector({
             >
               <div className="ffx-source-head">
                 <span className="ffx-source-label">
-                  <Icon
-                    size={14}
-                    aria-hidden="true"
-                    style={{ marginRight: 6, verticalAlign: "-2px" }}
-                  />
-                  {source.label}
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{source.label}</span>
                 </span>
                 {!source.available ? (
                   <span className="ffx-badge ffx-badge-warning">Unavailable</span>
                 ) : source.isSynthetic ? (
-                  <span className="ffx-badge ffx-badge-neutral">Synthetic</span>
+                  <span className="ffx-badge ffx-badge-neutral">Demo</span>
                 ) : (
                   <span className="ffx-badge">Ready</span>
                 )}
@@ -122,8 +118,7 @@ export function DatasetSourceSelector({
 
       {unavailableSources.length > 0 && (
         <p className="ffx-muted" style={{ margin: "12px 0 0" }}>
-          {unavailableSources.map((s) => s.label).join(", ")} preview is read-only until the
-          corresponding backend ingestion endpoint is deployed.
+          {unavailableSources.map((s) => s.label).join(", ")} is not enabled on this server yet.
         </p>
       )}
     </section>

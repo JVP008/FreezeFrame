@@ -19,8 +19,8 @@ test("renders all six known pattern cards, Cytoscape diagrams, and unclassified 
 }) => {
   await page.goto("/patterns");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Network Pattern Library" })).toBeVisible();
-  await expect(page.getByText(/Illustrative patterns only/i)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pattern Library" })).toBeVisible();
+  await expect(page.getByText(/Demo examples/i).first()).toBeVisible();
 
   const knownSection = page.getByRole("region", { name: "Known network patterns" });
   for (const name of EXPECTED_PATTERNS) {
@@ -30,9 +30,9 @@ test("renders all six known pattern cards, Cytoscape diagrams, and unclassified 
   await expect(knownSection.locator("canvas").first()).toBeVisible();
   await expect(knownSection.locator("article.ffp-card")).toHaveCount(6);
 
-  const unclassified = page.getByRole("region", { name: /Unclassified & Unknown Patterns/i });
+  const unclassified = page.getByRole("region", { name: /Other shapes/i });
   await expect(unclassified).toBeVisible();
-  await expect(unclassified.getByText(/does not perform automated/i)).toBeVisible();
+  await expect(unclassified.getByText(/auto-discover unknown patterns/i)).toBeVisible();
 });
 
 test("supports search, category filters, no-results state, and clear filters", async ({ page }) => {
@@ -64,26 +64,21 @@ test("opens pattern detail view with interactive graph and returns to library", 
   await page.goto("/patterns");
 
   const card = page.locator("article.ffp-card").filter({ hasText: "Circular transactions" });
-  await card.getByRole("button", { name: "Explore details" }).click();
+  await card.getByRole("button", { name: "See how" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Circular transactions" })).toBeVisible();
   await expect(page.locator(".ffp-detail-canvas canvas").first()).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "How the pattern works" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Important indicators" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 2, name: /Legitimate explanations/i }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 2, name: "Investigation considerations" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "What it is" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Red flags" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Normal lookalikes" })).toBeVisible();
 
-  const flowList = page.getByRole("list", { name: "Ordered illustrative transfers" });
+  const flowList = page.getByRole("list", { name: "Ordered example transfers" });
   await flowList.getByRole("button", { name: /CY-01/ }).click();
   await expect(page.locator(".ffp-edge-output")).toContainText("CY-01");
   await expect(page.locator(".ffp-edge-output")).toContainText("₹9,000");
 
-  await page.getByRole("button", { name: "Back to Network Pattern Library" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Network Pattern Library" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to Patterns" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pattern Library" })).toBeVisible();
   await expect(page).toHaveURL(/\/patterns$/);
   await expect(page.locator("article.ffp-card")).toHaveCount(6);
 });
@@ -95,12 +90,12 @@ test("supports URL deep-linking to pattern detail and handles unknown IDs safely
   await expect(page.getByRole("heading", { level: 1, name: "Circular transactions" })).toBeVisible();
   await expect(page.locator(".ffp-detail-canvas canvas").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Back to Network Pattern Library" }).click();
+  await page.getByRole("button", { name: "Back to Patterns" }).click();
   await expect(page).toHaveURL(/\/patterns$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Network Pattern Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pattern Library" })).toBeVisible();
 
   await page.goto("/patterns?pattern=nonexistent-pattern");
-  await expect(page.getByRole("heading", { level: 1, name: "Network Pattern Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pattern Library" })).toBeVisible();
   await expect(page.locator("article.ffp-card")).toHaveCount(6);
 });
 
@@ -179,7 +174,7 @@ test("toggles dark theme and adapts cleanly on narrow mobile viewport", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/patterns");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Network Pattern Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pattern Library" })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,
   );
@@ -198,7 +193,7 @@ test("live /explorer shows pattern badges, respects UTC rewind, opens new-tab de
 }) => {
   await page.goto("/explorer");
 
-  const badges = page.getByRole("region", { name: "Potential network patterns" });
+  const badges = page.getByRole("region", { name: "Matched patterns" });
   await expect(badges).toBeVisible();
   await expect(badges.getByRole("link", { name: /^Pass-through$/i })).toBeVisible();
   await expect(badges.getByRole("link", { name: /^Mule chain$/i })).toBeVisible();
@@ -210,7 +205,7 @@ test("live /explorer shows pattern badges, respects UTC rewind, opens new-tab de
   await forward.click();
   await forward.click();
   await expect(badges.getByRole("link", { name: /^Circular transactions$/i })).toBeVisible();
-  await expect(badges.getByText("Later evidence")).toBeVisible();
+  await expect(badges.getByText("Later")).toBeVisible();
 
   // Rewind back to 09:08 UTC: Circular transactions must disappear immediately.
   await back.click();
@@ -222,7 +217,7 @@ test("live /explorer shows pattern badges, respects UTC rewind, opens new-tab de
   await forward.click();
   const popupPromise = context.waitForEvent("page");
   await badges
-    .getByRole("link", { name: /Learn about Circular transactions pattern/i })
+    .getByRole("link", { name: /^Circular transactions$/i })
     .click();
   const popup = await popupPromise;
   await popup.waitForLoadState();

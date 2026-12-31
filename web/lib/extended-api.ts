@@ -50,32 +50,31 @@ export type DatasetSourceOption = {
 export const DEFAULT_DATASET_SOURCES: DatasetSourceOption[] = [
   {
     id: "sample_relay",
-    label: "Sample relay",
-    description: "Built-in fictional 8-transfer INR relay fixture (contracts/transfers.csv).",
+    label: "Demo case",
+    description: "Built-in 8-transfer example showing a fast pass-through.",
     available: true,
     isSynthetic: true,
   },
   {
     id: "custom_csv",
-    label: "Custom CSV upload",
-    description: "Upload a validated UTF-8 CSV (up to 10 MiB, explicit UTC offsets, integer paise).",
+    label: "Upload CSV",
+    description: "Load your own INR transaction CSV (up to 10 MB).",
     available: true,
     isSynthetic: false,
   },
   {
     id: "merchant_check",
     label: "Merchant check",
-    description: "Side-by-side relay vs legitimate merchant settlement control (contracts/merchant.csv).",
+    description: "Compare a suspicious chain against a normal shop.",
     available: true,
     isSynthetic: true,
   },
   {
     id: "ibm_hi_small",
-    label: "IBM HI-Small adapter",
-    description: "Local batched AMLworld HI-Small window preserving bank+account and original currencies.",
+    label: "IBM sample",
+    description: "Prepared multi-currency sample (keeps original currencies).",
     available: false,
-    unavailableReason:
-      "Backend ingestion endpoint for IBM HI-Small is not yet wired on /api/v1/runs. Adapter development is separate.",
+    unavailableReason: "Not enabled on this server yet.",
     isSynthetic: false,
   },
 ];

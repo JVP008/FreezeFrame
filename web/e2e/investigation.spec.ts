@@ -32,13 +32,13 @@ test("rewind isolates later evidence, decisions and report downloads", async ({ 
   expect(earlier.case.case_id).toBe(later.case.case_id);
   expect(JSON.stringify(earlier)).not.toContain("T07");
   await page.getByRole("slider", { name: "Evidence timeline" }).press("Home");
-  await expect(page.getByText("No relay detected at this time")).toBeVisible();
+  await expect(page.getByText("Nothing flagged at this time")).toBeVisible();
 });
 
 test("a real CSV can be opened and a bad upload preserves the case", async ({ page }) => {
   await page.goto("/explorer");
   const input = page.getByLabel("Transaction CSV");
-  await expect(page.getByText("Synthetic sample")).toBeVisible();
+  await expect(page.getByText("Demo data").first()).toBeVisible();
   await input.setInputFiles("../contracts/transfers.csv");
   await expect(page.getByText("transfers.csv", { exact: true })).toBeVisible();
   await expect(page.locator(".ledger-row")).toHaveCount(8);
@@ -50,7 +50,7 @@ test("a real CSV can be opened and a bad upload preserves the case", async ({ pa
   await expect(page.getByRole("alert").filter({ hasText: "unchanged" })).toContainText("unchanged");
   await expect(page.locator(".ledger-row")).toHaveCount(8);
   await page.getByLabel("Ranking method").selectOption("model");
-  await expect(page.getByText(/Trained model unavailable/)).toBeVisible();
+  await expect(page.getByText(/Trained model unavailable/).first()).toBeVisible();
 });
 
 test("merchant control becomes a false alert with the seller payout", async ({ page }) => {

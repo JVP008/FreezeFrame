@@ -8,7 +8,6 @@ import {
   ArrowRight,
   BookOpen,
   Compass,
-  Info,
   Moon,
   RotateCcw,
   ScanLine,
@@ -146,7 +145,7 @@ export function PatternLibrary() {
           <nav className="ffp-nav" aria-label="Primary navigation">
             <Link href="/" className="ffp-nav-link">
               <Compass size={16} aria-hidden="true" />
-              Showcase
+              Overview
             </Link>
             <Link href="/explorer" className="ffp-nav-link">
               <ScanLine size={16} aria-hidden="true" />
@@ -154,7 +153,7 @@ export function PatternLibrary() {
             </Link>
             <Link href="/patterns" className="ffp-nav-link" aria-current="page">
               <BookOpen size={16} aria-hidden="true" />
-              Pattern library
+              Patterns
             </Link>
           </nav>
 
@@ -178,7 +177,7 @@ export function PatternLibrary() {
             <div className="ffp-detail-nav">
               <button type="button" className="ffp-btn" onClick={backToLibrary}>
                 <ArrowLeft size={16} aria-hidden="true" />
-                Back to Network Pattern Library
+                Back to Patterns
               </button>
               <Link href="/explorer" className="ffp-btn ffp-btn-ghost">
                 Open live explorer
@@ -188,11 +187,10 @@ export function PatternLibrary() {
 
             <header className="ffp-detail-head">
               <div className="ffp-badges">
-                <span className="ffx-badge ffx-badge-neutral">{activePattern.category}</span>
                 <span className={detectionBadgeClass(activePattern.detectionSupport)}>
                   {activePattern.detectionLabel}
                 </span>
-                <span className="ffx-badge ffx-badge-warning">Illustrative reference</span>
+                <span className="ffx-badge ffx-badge-neutral">{activePattern.category}</span>
               </div>
               <h1 ref={detailHeadingRef} tabIndex={-1} className="ffp-title">
                 {activePattern.name}
@@ -200,18 +198,10 @@ export function PatternLibrary() {
               <p className="ffp-subtitle">{activePattern.description}</p>
             </header>
 
-            <div className="ffp-notice" role="note">
-              <Info size={18} aria-hidden="true" />
-              <div>
-                <strong>Reference diagram — not live case evidence.</strong>{" "}
-                {activePattern.detectionNote}
-              </div>
-            </div>
-
             <section className="ffp-detail-grid" aria-label="Pattern diagram and transaction flow">
               <div className="ffp-panel ffp-graph-panel">
                 <div className="ffp-panel-head">
-                  <h2>Illustrative network structure</h2>
+                  <h2>How money moves</h2>
                   <span>
                     {activePattern.nodes.length} accounts · {activePattern.edges.length} transfers
                   </span>
@@ -233,11 +223,11 @@ export function PatternLibrary() {
 
               <div className="ffp-panel ffp-flow-panel">
                 <div className="ffp-panel-head">
-                  <h2>Transaction flow</h2>
-                  <span>Select a step</span>
+                  <h2>Steps</h2>
+                  <span>Tap a transfer</span>
                 </div>
                 <p className="ffp-flow-summary">{activePattern.flowSummary}</p>
-                <ol className="ffp-flow-list" aria-label="Ordered illustrative transfers">
+                <ol className="ffp-flow-list" aria-label="Ordered example transfers">
                   {activePattern.edges.map((edge, idx) => (
                     <li key={edge.id}>
                       <button
@@ -265,7 +255,7 @@ export function PatternLibrary() {
             </section>
 
             <section className="ffp-panel ffp-explain-panel">
-              <h2>How the pattern works</h2>
+              <h2>What it is</h2>
               <p>{activePattern.howItWorks}</p>
             </section>
 
@@ -273,7 +263,7 @@ export function PatternLibrary() {
               <div className="ffp-panel ffp-info-card">
                 <h2 className="ffp-info-title">
                   <AlertTriangle size={18} className="ffp-icon-warn" aria-hidden="true" />
-                  Important indicators
+                  Red flags
                 </h2>
                 <ul className="ffp-list">
                   {activePattern.indicators.map((item) => (
@@ -285,7 +275,7 @@ export function PatternLibrary() {
               <div className="ffp-panel ffp-info-card">
                 <h2 className="ffp-info-title">
                   <ShieldCheck size={18} className="ffp-icon-accent" aria-hidden="true" />
-                  Legitimate explanations &amp; false positives
+                  Normal lookalikes
                 </h2>
                 <ul className="ffp-list">
                   {activePattern.legitimateExplanations.map((item) => (
@@ -293,49 +283,37 @@ export function PatternLibrary() {
                   ))}
                 </ul>
               </div>
+            </section>
 
-              <div className="ffp-panel ffp-info-card ffp-info-card-wide">
-                <h2 className="ffp-info-title">
-                  <Info size={18} className="ffp-icon-accent" aria-hidden="true" />
-                  Investigation considerations
-                </h2>
-                <ul className="ffp-list">
+            <details className="ff-advanced">
+              <summary>Extra notes for reviewers</summary>
+              <div className="ff-advanced-body" style={{ fontSize: 13.5, color: "var(--ink-secondary)", lineHeight: 1.6 }}>
+                <p style={{ margin: 0 }}>
+                  <strong style={{ color: "var(--ink)" }}>How FreezeFrame handles this:</strong>{" "}
+                  {activePattern.detectionNote}
+                </p>
+                <ul className="ffp-list" style={{ margin: 0 }}>
                   {activePattern.investigationConsiderations.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
               </div>
-            </section>
+            </details>
           </article>
         ) : (
           <>
             <section className="ffp-hero">
               <div className="ffp-badges">
-                <span className="ffx-badge ffx-badge-warning">Illustrative reference library</span>
+                <span className="ffx-badge ffx-badge-warning">Demo examples</span>
                 <span className="ffx-badge ffx-badge-neutral">
-                  {NETWORK_PATTERNS.length} documented patterns
+                  {NETWORK_PATTERNS.length} patterns
                 </span>
               </div>
-              <h1 className="ffp-title">Network Pattern Library</h1>
+              <h1 className="ffp-title">Pattern Library</h1>
               <p className="ffp-subtitle">
-                Reference guide to common transaction-network structures encountered during money
-                mule investigations. Compare shapes, timing rules, indicators, and benign
-                explanations before escalating a case.
+                Six money-flow shapes explained simply — what looks risky and what can be normal.
               </p>
             </section>
-
-            <div className="ffp-notice" role="note">
-              <Info size={18} aria-hidden="true" />
-              <div>
-                <strong>Illustrative patterns only — not live investigation findings.</strong>{" "}
-                Diagrams use synthetic account labels and amounts to help investigators recognize
-                structures. To inspect real uploaded runs or the 09:08 UTC sample case, open the{" "}
-                <Link href="/explorer" className="ffp-inline-link">
-                  live explorer
-                </Link>
-                .
-              </div>
-            </div>
 
             <section className="ffp-controls" aria-label="Search and filter patterns">
               <div className="ffp-search-row">
@@ -345,7 +323,7 @@ export function PatternLibrary() {
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search patterns by name, description, or indicator…"
+                    placeholder="Search patterns…"
                     aria-label="Search network patterns"
                   />
                   {search && (
@@ -375,7 +353,7 @@ export function PatternLibrary() {
                   aria-pressed={selectedCategory === "all"}
                   onClick={() => setSelectedCategory("all")}
                 >
-                  All patterns
+                  All
                 </button>
                 {PATTERN_CATEGORIES.map((category) => (
                   <button
@@ -391,9 +369,9 @@ export function PatternLibrary() {
               </div>
 
               <p className="ffp-result-count" aria-live="polite">
-                Showing {filteredPatterns.length} of {NETWORK_PATTERNS.length} known patterns
-                {selectedCategory !== "all" ? ` in ${selectedCategory}` : ""}
-                {search.trim() ? ` matching “${search.trim()}”` : ""}.
+                {filteredPatterns.length} of {NETWORK_PATTERNS.length} patterns
+                {selectedCategory !== "all" ? ` · ${selectedCategory}` : ""}
+                {search.trim() ? ` matching “${search.trim()}”` : ""}
               </p>
             </section>
 
@@ -403,8 +381,7 @@ export function PatternLibrary() {
                   <AsyncStateView
                     state="empty"
                     title="No matching patterns"
-                    message="No network patterns matched your current search or category filter."
-                    note="Try clearing filters or searching for terms like fan-in, relay, layering, or loop."
+                    message="Try clearing filters or searching for fan-in, layering, or loop."
                   />
                   <button type="button" className="ffp-btn ffp-btn-primary" onClick={clearFilters}>
                     <RotateCcw size={15} aria-hidden="true" />
@@ -418,23 +395,23 @@ export function PatternLibrary() {
                       <PatternGraph pattern={pattern} dark={dark} compact />
                       <div className="ffp-card-body">
                         <div className="ffp-badges">
-                          <span className="ffx-badge ffx-badge-neutral">{pattern.category}</span>
                           <span className={detectionBadgeClass(pattern.detectionSupport)}>
                             {pattern.detectionLabel}
                           </span>
+                          <span className="ffx-badge ffx-badge-neutral">{pattern.category}</span>
                         </div>
                         <h2 className="ffp-card-title">{pattern.name}</h2>
                         <p className="ffp-card-desc">{pattern.shortDescription}</p>
                         <div className="ffp-card-foot">
                           <span className="ffp-card-meta">
-                            {pattern.nodes.length} nodes · {pattern.edges.length} edges
+                            {pattern.nodes.length} accounts · {pattern.edges.length} transfers
                           </span>
                           <button
                             type="button"
                             className="ffp-explore-btn"
                             onClick={() => openPattern(pattern.id)}
                           >
-                            Explore details
+                            See how
                             <ArrowRight size={15} aria-hidden="true" />
                           </button>
                         </div>
@@ -451,18 +428,12 @@ export function PatternLibrary() {
             >
               <div className="ffp-unclassified-head">
                 <div>
-                  <div className="ffp-badges">
-                    <span className="ffx-badge ffx-badge-warning">Not auto-detected</span>
-                    <span className="ffx-badge ffx-badge-neutral">Manual review guidance</span>
-                  </div>
                   <h2 id="unclassified-patterns-heading" className="ffp-section-title">
-                    Unclassified &amp; Unknown Patterns
+                    Other shapes
                   </h2>
                   <p className="ffp-section-desc">
-                    Investigations sometimes encounter transaction shapes that do not cleanly fit
-                    the six reference structures above. FreezeFrame currently focuses on explicit
-                    graph rules and heuristics — it does <strong>not</strong> perform automated
-                    unknown-pattern discovery or unsupervised anomaly detection.
+                    FreezeFrame only checks the known rules above — it does <strong>not</strong>{" "}
+                    auto-discover unknown patterns.
                   </p>
                 </div>
               </div>
@@ -473,7 +444,7 @@ export function PatternLibrary() {
                     <h3>{cue.title}</h3>
                     <p>{cue.description}</p>
                     <p className="ffp-cue-action">
-                      <strong>Analyst check:</strong> {cue.analystAction}
+                      <strong>Check:</strong> {cue.analystAction}
                     </p>
                   </article>
                 ))}
@@ -484,8 +455,8 @@ export function PatternLibrary() {
       </main>
 
       <footer className="ffp-wrap ffp-foot">
-        <span>FreezeFrame / Network Pattern Library · Illustrative reference only</span>
-        <span>All example timestamps UTC</span>
+        <span>FreezeFrame · Demo examples only — not live cases</span>
+        <span>All times UTC</span>
       </footer>
     </div>
   );

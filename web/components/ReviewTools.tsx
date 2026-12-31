@@ -218,12 +218,12 @@ export function ReviewTools({ data }: { data: Snapshot }) {
               maxLength={2000}
               required
               rows={4}
-              placeholder="What evidence supports this decision?"
+              placeholder="Why did you choose this?"
             />
           </label>
           <p>{hostedDemo
-            ? "Public demo. Saved notes are stored on the server. Use fictional details only."
-            : "Saved for this case, cutoff and ranking method only."}</p>
+            ? "Demo mode — saved on the server. Don’t enter real personal details."
+            : "Saved only for this case and time."}</p>
           {error && <p role="alert">{error}</p>}
           <button type="submit" className="primary" disabled={busy || !reason.trim()}>
             <Check />

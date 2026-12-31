@@ -21,8 +21,8 @@ export type EvaluationComparisonTableProps = {
 };
 
 const SCOPE_LABELS: Record<EvaluationDatasetScope, string> = {
-  custom_case_ranking: "Custom case ranking (EV-03)",
-  ibm_transfer_coverage: "IBM transfer coverage (EV-04)",
+  custom_case_ranking: "Case ranking benchmark",
+  ibm_transfer_coverage: "IBM coverage benchmark",
 };
 
 /**
@@ -85,16 +85,16 @@ export function EvaluationComparisonTable({
         <div>
           <h2 className="ffx-title">
             <BarChart3 size={18} aria-hidden="true" />
-            Evaluation comparison
+            Benchmark comparison
           </h2>
           <p className="ffx-subtitle">
-            {report.source_label} · {report.evaluation_id} · schema {report.schema_version}
+            {report.source_label}
             {report.generated_at_utc ? ` · ${formatUtcDateTime(report.generated_at_utc)}` : ""}
           </p>
         </div>
         <div className="ffx-badges">
           <span className="ffx-badge">{SCOPE_LABELS[report.dataset_scope]}</span>
-          {report.split && <span className="ffx-badge ffx-badge-neutral">Split: {report.split}</span>}
+          {report.split && <span className="ffx-badge ffx-badge-neutral">{report.split}</span>}
           {report.status && (
             <span
               className={
@@ -105,17 +105,17 @@ export function EvaluationComparisonTable({
             </span>
           )}
           <span className="ffx-badge ffx-badge-neutral">
-            Budget cap: max {report.budget_per_hour}/hr
+            Max {report.budget_per_hour} reviews/hr
           </span>
           <span className={report.is_synthetic ? "ffx-badge ffx-badge-warning" : "ffx-badge"}>
-            {report.is_synthetic ? "Synthetic" : "Held-out / Local"}
+            {report.is_synthetic ? "Demo benchmark" : "Local benchmark"}
           </span>
         </div>
       </div>
 
       {report.is_synthetic && (
         <p className="ffx-muted">
-          These scores describe a separate synthetic benchmark and do not measure this investigation.
+          Separate demo benchmark — does not score this specific case.
         </p>
       )}
       {report.window_start && report.window_end && (

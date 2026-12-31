@@ -10,22 +10,17 @@ import {
 } from "../lib/pattern-match";
 
 export type PatternBadgesProps = {
-  /** Snapshot case identifier (e.g. `relay-...`, `cycle-...`, `split-...`). */
   caseId: string;
-  /** Initial alert reason strings visible at `as_of`. */
   firstReasons: readonly string[];
-  /** Later reason strings visible after `first_alert_at` up to `as_of`. */
   laterReasons?: readonly string[];
-  /** Optional `/communities` members when community request succeeded. */
   communityMembers?: readonly CommunityMemberLike[] | null;
-  /** True while `/communities` is loading, 404, or unavailable (handled gracefully). */
   communitiesUnavailable?: boolean;
 };
 
 const TIMING_LABEL: Record<PatternTiming, string> = {
-  initial: "Initial",
-  later: "Later evidence",
-  context: "Context only",
+  initial: "Now",
+  later: "Later",
+  context: "Context",
 };
 
 function badgeClass(timing: PatternTiming): string {
@@ -34,13 +29,6 @@ function badgeClass(timing: PatternTiming): string {
   return "ffx-badge";
 }
 
-/**
- * Displays potential network patterns derived strictly from current snapshot-scoped
- * backend evidence, linking each match to `/patterns?pattern=<id>` in a new tab so
- * active investigations and uploaded CSV sessions are preserved.
- *
- * Reuses FreezeFrame's existing `.ffx` styles from `web/components/extended/extended.css`.
- */
 export function PatternBadges({
   caseId,
   firstReasons,
@@ -58,19 +46,7 @@ export function PatternBadges({
   });
 
   return (
-    <section
-      className="ffx"
-      aria-label="Potential network patterns"
-      style={{
-        marginTop: 14,
-        padding: "12px 14px",
-        borderRadius: 10,
-        border: "1px solid var(--ffx-line)",
-        background: "var(--ffx-wash)",
-        display: "grid",
-        gap: 9,
-      }}
-    >
+    <section className="ffx ff-pattern-compact" aria-label="Matched patterns">
       <div
         style={{
           display: "flex",
@@ -89,10 +65,8 @@ export function PatternBadges({
             color: "var(--ffx-ink)",
           }}
         >
-          <BookOpen size={15} aria-hidden="true" style={{ color: "var(--ffx-green)" }} />
-          {result.status === "matched"
-            ? "Potential pattern indicated"
-            : "Unclassified / Unknown pattern"}
+          <BookOpen size={14} aria-hidden="true" style={{ color: "var(--ffx-green)" }} />
+          {result.status === "matched" ? "Looks like" : "No known pattern"}
         </strong>
         <a
           href="/patterns"
@@ -107,7 +81,7 @@ export function PatternBadges({
             fontWeight: 600,
           }}
         >
-          Pattern library
+          All patterns
           <ExternalLink size={11} aria-hidden="true" />
         </a>
       </div>
@@ -118,7 +92,8 @@ export function PatternBadges({
             margin: 0,
             padding: 0,
             listStyle: "none",
-            display: "grid",
+            display: "flex",
+            flexWrap: "wrap",
             gap: 7,
           }}
         >
@@ -126,46 +101,25 @@ export function PatternBadges({
             <li
               key={match.patternId}
               style={{
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                flexWrap: "wrap",
+                gap: 5,
               }}
             >
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <a
-                  href={patternDetailHref(match.patternId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={badgeClass(match.timing)}
-                  title={match.note}
-                  style={{ textDecoration: "none" }}
-                >
-                  {match.label}
-                  <ExternalLink size={11} aria-hidden="true" />
-                </a>
-                <span className="ffx-muted" style={{ fontSize: 11 }}>
-                  {TIMING_LABEL[match.timing]}
-                </span>
-              </div>
               <a
                 href={patternDetailHref(match.patternId)}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Learn about ${match.label} pattern (opens in new tab)`}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  fontSize: 11.5,
-                  color: "var(--ffx-dim)",
-                  textDecoration: "underline",
-                  textUnderlineOffset: 2,
-                }}
+                className={badgeClass(match.timing)}
+                title={`${match.label} — ${TIMING_LABEL[match.timing]}`}
+                style={{ textDecoration: "none" }}
               >
-                Learn about this pattern
+                {match.label}
+                <ExternalLink size={11} aria-hidden="true" />
               </a>
+              <span className="ffx-muted" style={{ fontSize: 11 }}>
+                {TIMING_LABEL[match.timing]}
+              </span>
             </li>
           ))}
         </ul>
@@ -173,37 +127,27 @@ export function PatternBadges({
         <div
           style={{
             display: "flex",
-            alignItems: "flex-start",
-            gap: 8,
+            alignItems: "center",
+            gap: 7,
             fontSize: 12.5,
             color: "var(--ffx-warning)",
           }}
         >
-          <HelpCircle size={15} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>
-            No supported known pattern matched this snapshot’s detector evidence.{" "}
-            <a
-              href="/patterns#unclassified-patterns-heading"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                fontWeight: 600,
-                textDecoration: "underline",
-                textUnderlineOffset: 2,
-              }}
-            >
-              Learn about unclassified patterns
-            </a>
-            .
-          </div>
+          <HelpCircle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <a
+            href="/patterns#unclassified-patterns-heading"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              fontWeight: 600,
+              textDecoration: "underline",
+              textUnderlineOffset: 2,
+            }}
+          >
+            See other shapes
+          </a>
         </div>
       )}
-
-      <p className="ffx-muted" style={{ margin: 0, fontSize: 11, lineHeight: 1.4 }}>
-        Pattern indicated by detector evidence at this UTC cutoff — not proof of criminal
-        activity. Links open in a new tab to preserve your active session.
-        {!result.communityContextChecked && " Community merchant context unavailable for this view."}
-      </p>
     </section>
   );
 }
