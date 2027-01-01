@@ -23,18 +23,18 @@ function ScenarioCard({ item, label }: { item: Scenario; label: string }) {
         <i style={{ width: item.legitimate_paise / 9000 + "%" }} />
       </div>
       <div className="line">
-        <span className="dot">Disputed estimate</span>
+        <span className="dot">Flagged money</span>
         <b>{money(item.disputed_paise)}</b>
       </div>
       <div className="line">
-        <span className="dot legit">Legitimate estimate</span>
+        <span className="dot legit">Normal money</span>
         <b>{money(item.legitimate_paise)}</b>
       </div>
       <div className="line">
-        <span>Disputed range</span>
+        <span>Possible range</span>
         <b>{item.bounds_paise.map(money).join(" – ")}</b>
       </div>
-      <h3>Payments after the complaint</h3>
+      <h3>What happened next</h3>
       {item.history.slice(5).map((t) => (
         <div key={t.transfer_id} className="line movement">
           <b>{t.transfer_id}</b>
@@ -100,7 +100,7 @@ export function Simulator() {
       <div className="ff-heading">
         <div>
           <h1>Hold simulator</h1>
-          <p>Separate fictional ledger · 01 Jan 2026 · No real hold or recovery</p>
+          <p>Compare acting earlier vs. later on a separate demo example.</p>
         </div>
         <button
           className="secondary"
@@ -183,11 +183,10 @@ export function Simulator() {
             <ShieldCheck />
             <div>
               <b>
-                {money(data.disputed_difference_paise)} more disputed funds estimated in B with the
-                earlier hold
+                {money(data.disputed_difference_paise)} more flagged money held with the earlier hold
               </b>
               <span>
-                {money(data.legitimate_difference_paise)} more legitimate funds would also be affected.
+                Also pauses {money(data.legitimate_difference_paise)} of normal money.
               </span>
             </div>
           </div>
@@ -195,20 +194,18 @@ export function Simulator() {
             <ScenarioCard item={data.scenarios[0]} label="Earlier" />
             <ScenarioCard item={data.scenarios[1]} label="Later" />
           </div>
-          <div className="panel assumptions">
-            <h2>How to read the comparison</h2>
-            <p>
-              Four disputed deposits total ₹10,000. A started with ₹2,000 of legitimate money, so
-              proportional mixing assigns 5/6 of B’s balance to the dispute. The range shows what other
-              allocations could imply.
-            </p>
-            <p>
-              Complaint at 09:04 <ArrowRight /> automatic relay alert at 09:08. An earlier hold would
-              require acting on the complaint. B can receive money but cannot send at or after the hold
-              time.
-            </p>
-            <p>{data.assumptions.join(" ")}</p>
-          </div>
+          <details className="ff-advanced">
+            <summary>How these numbers are calculated</summary>
+            <div className="ff-advanced-body" style={{ fontSize: 13.5, color: "var(--ink-secondary)", lineHeight: 1.6 }}>
+              <p style={{ margin: 0 }}>
+                A received ₹10,000 disputed money plus ₹2,000 normal money (5/6 disputed). The range shows what other splits could mean.
+              </p>
+              <p style={{ margin: 0 }}>
+                Complaint at 09:04 <ArrowRight size={13} style={{ verticalAlign: "-2px" }} /> automatic alert at 09:08. Account B can still receive money during a hold, just not send it.
+              </p>
+              <p style={{ margin: 0 }}>{data.assumptions.join(" ")}</p>
+            </div>
+          </details>
         </>
       )}
     </>

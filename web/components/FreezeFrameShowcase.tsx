@@ -36,14 +36,6 @@ function MoonIcon() {
   );
 }
 
-function ArrowUpRight() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M7 17 17 7M7 7h10v10" />
-    </svg>
-  );
-}
-
 export function FreezeFrameShowcase() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [scrolled, setScrolled] = useState(false);
@@ -72,7 +64,6 @@ export function FreezeFrameShowcase() {
 
   return (
     <div className="page-shell">
-      {/* Floating Capsule Navigation */}
       <header className={`nav-wrap ${scrolled ? "nav-scrolled" : ""}`}>
         <nav className="nav-pill" aria-label="Primary navigation">
           <a href="#overview" className="nav-brand">
@@ -85,10 +76,13 @@ export function FreezeFrameShowcase() {
               Overview
             </a>
             <a href="#analytics" className="nav-link">
-              Analytics
+              Impact
             </a>
             <a href="#queue" className="nav-link">
-              Queue
+              Cases
+            </a>
+            <a href="/patterns" className="nav-link">
+              Patterns
             </a>
           </div>
 
@@ -110,7 +104,6 @@ export function FreezeFrameShowcase() {
       </header>
 
       <main>
-        {/* Hero Section */}
         <section id="overview" className="hero-section">
           <div className="hero-inner">
             <p className="hero-eyebrow">
@@ -121,20 +114,19 @@ export function FreezeFrameShowcase() {
               <span className="hero-title-accent">Hold only the trail.</span>
             </h1>
             <p className="hero-subtitle">
-              Trace how disputed funds move before a loop closes. Compare targeted holds against
-              blanket freezes using time-bounded evidence.
+              Track where stolen money jumps next — and pause only what’s flagged, not innocent
+              accounts.
             </p>
             <div className="hero-ctas">
-              <a href="#analytics" className="btn btn-primary">
-                Explore snapshot
+              <a href="/explorer" className="btn btn-primary">
+                Try live demo
               </a>
-              <a href="#queue" className="btn btn-secondary">
-                View review queue
+              <a href="#analytics" className="btn btn-secondary">
+                See why speed matters
               </a>
             </div>
           </div>
 
-          {/* Product Preview Window peeking above the fold */}
           <div className="container preview-anchor">
             <div className="showcase-frame">
               <div className="frame-topbar">
@@ -144,11 +136,11 @@ export function FreezeFrameShowcase() {
                   <span />
                 </div>
                 <span className="frame-meta">
-                  {SNAPSHOT_META.caseId} · {SNAPSHOT_META.date} · {SNAPSHOT_META.asOf}
+                  {SNAPSHOT_META.caseId} · {SNAPSHOT_META.asOf}
                 </span>
                 <span className="frame-status">
                   <span className="status-dot status-dot-accent" aria-hidden="true" />
-                  Static preview
+                  Demo data
                 </span>
               </div>
 
@@ -158,19 +150,18 @@ export function FreezeFrameShowcase() {
                 </div>
 
                 <aside className="frame-aside">
-                  <span className="micro-label micro-label-accent">Active alert · case-01</span>
-                  <h2 className="aside-title">Two-hop relay opened at 09:08 UTC</h2>
+                  <span className="micro-label micro-label-accent">Flagged · case-01</span>
+                  <h2 className="aside-title">Fast pass-through at 09:08 UTC</h2>
                   <p className="aside-copy">
-                    Four payers funded A. A sent ₹9,000 to B, which forwarded ₹6,000 to C within
-                    five minutes.
+                    4 senders paid A. A sent ₹9,000 to B, and B sent ₹6,000 to C within 5 minutes.
                   </p>
 
                   <div className="aside-divider" />
 
-                  <div className="ledger-mini" aria-label="Visible ledger summary">
+                  <div className="ledger-mini" aria-label="Visible transfers">
                     <div className="ledger-mini-head">
-                      <span>Transfer</span>
-                      <span>Route</span>
+                      <span>ID</span>
+                      <span>Path</span>
                       <span className="align-right">Amount</span>
                     </div>
                     {LEDGER_SUMMARY.map((row) => (
@@ -189,8 +180,7 @@ export function FreezeFrameShowcase() {
                   </div>
 
                   <p className="aside-caution">
-                    A busy merchant settlement can resemble this pattern. Review source transfers
-                    before escalating.
+                    A busy shop can look like this too. Always check before freezing.
                   </p>
                 </aside>
               </div>
@@ -198,24 +188,19 @@ export function FreezeFrameShowcase() {
           </div>
         </section>
 
-        {/* Bento Analytics Section */}
         <section id="analytics" className="section container">
           <div className="section-head">
-            <p className="micro-label micro-label-accent">Response &amp; impact</p>
-            <h2 className="section-title">Every minute shifts what stays reachable.</h2>
-            <p className="section-subtitle">
-              Simulated B-account exposure and pause footprint on the fictional 09:08 UTC fixture.
-            </p>
+            <p className="micro-label micro-label-accent">Why speed matters</p>
+            <h2 className="section-title">Every minute, money moves further.</h2>
           </div>
 
           <div className="bento-top">
-            {/* Wide Card: Response Delay Curve */}
             <article className="card bento-wide">
               <div className="card-head-row">
                 <div>
-                  <h3 className="card-title">Response-delay curve</h3>
+                  <h3 className="card-title">Money still in account B</h3>
                   <p className="card-copy">
-                    Estimated disputed balance remaining inside account B by hold delay.
+                    How fast you act decides how much can still be held.
                   </p>
                 </div>
                 <div className="card-stat">
@@ -228,19 +213,17 @@ export function FreezeFrameShowcase() {
 
               <div className="card-foot">
                 <span>
-                  Worked fixture points: <strong>1m</strong> (₹7,500 pre-T06) and{" "}
-                  <strong>5m</strong> (₹2,500 post-T06).
+                  <strong>1m:</strong> ₹7,500 &nbsp;·&nbsp; <strong>5m:</strong> ₹2,500
                 </span>
-                <span className="foot-muted">15m &amp; 30m illustrative</span>
+                <span className="foot-muted">15m &amp; 30m estimated</span>
               </div>
             </article>
 
-            {/* Compact Card: Targeted Hold vs Blanket Freeze */}
             <article className="card card-surface bento-narrow">
               <div>
-                <h3 className="card-title">Targeted hold vs. blanket freeze</h3>
+                <h3 className="card-title">Targeted hold vs. full freeze</h3>
                 <p className="card-copy">
-                  Illustrative legitimate balance paused while investigating case-01.
+                  Innocent money paused during review.
                 </p>
               </div>
 
@@ -281,100 +264,22 @@ export function FreezeFrameShowcase() {
               </div>
             </article>
           </div>
-
-          {/* Row 2: 3 Equal Principles Cards */}
-          <div className="bento-three">
-            <article className="card card-surface trio-card">
-              <div className="trio-visual">
-                <div className="mini-timeline" aria-hidden="true">
-                  <span className="tl-line" />
-                  <div className="tl-point">
-                    <span className="tl-dot tl-dot-solid" />
-                    <small>09:00</small>
-                  </div>
-                  <div className="tl-point">
-                    <span className="tl-dot tl-dot-solid" />
-                    <small>09:03</small>
-                  </div>
-                  <div className="tl-point">
-                    <span className="tl-dot tl-dot-accent" />
-                    <small>09:08</small>
-                  </div>
-                  <div className="tl-point tl-point-muted">
-                    <span className="tl-dot tl-dot-hollow" />
-                    <small>09:10</small>
-                  </div>
-                </div>
-              </div>
-              <h3 className="card-title">Time-bounded cutoff</h3>
-              <p className="card-copy">
-                Only transfers observed by 09:08 UTC enter this view. Later loop activity stays
-                excluded until its timestamp arrives.
-              </p>
-            </article>
-
-            <article className="card card-surface trio-card">
-              <div className="trio-visual">
-                <div className="mini-bounds" aria-hidden="true">
-                  <div className="bounds-labels">
-                    <span>₹7,000</span>
-                    <span className="bounds-mid">₹7,500 est.</span>
-                    <span>₹9,000</span>
-                  </div>
-                  <div className="bounds-track">
-                    <span className="bounds-band" />
-                    <span className="bounds-marker" />
-                  </div>
-                  <span className="bounds-caption">B disputed balance interval at 09:05 UTC</span>
-                </div>
-              </div>
-              <h3 className="card-title">Proportional bounds</h3>
-              <p className="card-copy">
-                Shows both the exact interval and proportional estimate rather than presenting an
-                assumption as a settled recovery.
-              </p>
-            </article>
-
-            <article className="card card-surface trio-card">
-              <div className="trio-visual">
-                <div className="mini-contrast" aria-hidden="true">
-                  <div className="contrast-row">
-                    <span>Rapid relay</span>
-                    <span className="contrast-meta contrast-meta-accent">2 hops · 5m</span>
-                  </div>
-                  <div className="contrast-row">
-                    <span>Retail settlement</span>
-                    <span className="contrast-meta">1 hub · 60m</span>
-                  </div>
-                </div>
-              </div>
-              <h3 className="card-title">Merchant safeguard</h3>
-              <p className="card-copy">
-                A high sender count alone cannot establish a ring. Every alert carries a plain
-                explanation and innocent alternative.
-              </p>
-            </article>
-          </div>
         </section>
 
-        {/* 4-Row Priority Queue Section */}
         <section id="queue" className="section container">
           <div className="section-head section-head-left">
-            <p className="micro-label micro-label-accent">Review queue</p>
-            <h2 className="section-title">Four cases ranked for review.</h2>
-            <p className="section-subtitle">
-              Static triage queue illustrating route shape, relay speed, score, and review status.
-            </p>
+            <p className="micro-label micro-label-accent">Example queue</p>
+            <h2 className="section-title">Four cases, ranked by risk.</h2>
           </div>
 
           <div className="queue-shell">
             <div className="queue-header" aria-hidden="true">
               <span>Case</span>
-              <span>Path &amp; pattern</span>
-              <span className="align-right">Forwarded</span>
-              <span className="align-right">Timing</span>
+              <span>Flow</span>
+              <span className="align-right">Amount</span>
+              <span className="align-right">Gap</span>
               <span className="align-right">Score</span>
-              <span className="align-right">Status</span>
+              <span className="align-right">Action</span>
             </div>
 
             {PRIORITY_QUEUE.map((item) => (
@@ -398,35 +303,8 @@ export function FreezeFrameShowcase() {
             ))}
           </div>
         </section>
-
-        {/* Editorial Banner CTA */}
-        <section className="section container">
-          <div className="banner-card">
-            <div className="banner-content">
-              <div className="banner-copy">
-                <span className="banner-eyebrow">Synthetic benchmark</span>
-                <h2 className="banner-title">Built to explain every hold.</h2>
-                <p className="banner-desc">
-                  All figures on this page come from a fictional 09:08 UTC showcase fixture.
-                  Simulated holds illustrate trade-offs — not measured recovery performance.
-                </p>
-              </div>
-              <div className="banner-actions">
-                <a href="#overview" className="banner-btn banner-btn-primary">
-                  <span>Back to snapshot</span>
-                  <ArrowUpRight />
-                </a>
-                <a href="#analytics" className="banner-btn banner-btn-secondary">
-                  <span>Review delay curve</span>
-                  <ArrowUpRight />
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
-      {/* Minimal Two-Tier Footer */}
       <footer className="footer container">
         <div className="footer-top">
           <div className="footer-brand-col">
@@ -435,18 +313,20 @@ export function FreezeFrameShowcase() {
               <span>FreezeFrame</span>
             </div>
             <p className="footer-note">
-              Fictional 09:08 UTC showcase · Ordered INR ledger preview
+              Demo data only — no real accounts, holds, or recoveries.
             </p>
           </div>
           <div className="footer-links">
             <a href="#overview">Overview</a>
-            <a href="#analytics">Analytics</a>
-            <a href="#queue">Queue</a>
+            <a href="#analytics">Impact</a>
+            <a href="#queue">Cases</a>
+            <a href="/patterns">Patterns</a>
+            <a href="/explorer">Open explorer</a>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 FreezeFrame · Static product showcase</span>
-          <span>Illustrative simulation only</span>
+          <span>FreezeFrame</span>
+          <span>All times UTC</span>
         </div>
       </footer>
     </div>

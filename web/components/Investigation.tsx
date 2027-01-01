@@ -46,21 +46,36 @@ type Props = { run: Run; sample: boolean; active: boolean; dark: boolean; reset:
 type Result = { key: string; queue?: Queue; data?: Snapshot; error?: string };
 type CommunityResult = ApiAvailabilityResult<CommunitySnapshot> | { status: "loading" };
 
+type TimelineEventPin = {
+  ms: number;
+  iso: string;
+  label: string;
+  detail: string;
+  transferId: string;
+  isLater: boolean;
+};
+
 function Timeline({
   run,
   iso,
   change,
   active,
+  pins,
+  onPickTransfer,
 }: {
   run: Run;
   iso: string;
   change: (s: string) => void;
   active: boolean;
+  pins: TimelineEventPin[];
+  onPickTransfer: (id: string) => void;
 }) {
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<1 | 2>(1);
   const lo = Date.parse(run.window_start),
     hi = Date.parse(run.window_end),
     current = Date.parse(iso);
+  const span = hi - lo || 1;
   const step = Math.max(1000, Math.min(60000, hi - lo), Math.ceil((hi - lo) / 120));
   function seek(ms: number) {
     change(ms >= hi ? run.window_end : ms <= lo ? run.window_start : new Date(ms).toISOString());
@@ -71,32 +86,44 @@ function Timeline({
       return;
     }
     if (playing) {
-      const tick = setTimeout(() => seek(current + step), 1250);
+      const tick = setTimeout(() => seek(current + step), speed === 2 ? 800 : 1600);
       return () => clearTimeout(tick);
     }
-  }, [playing, active, current, hi, step]);
+  }, [playing, active, current, hi, step, speed]);
   const betweenDays = day(run.window_start) !== day(run.window_end);
+  const pct = Math.max(0, Math.min(100, ((current - lo) / span) * 100));
   return (
-    <div className="ff-timeline">
-      <div className="line">
+    <div className="ff-timeline ff-timeline-expanded">
+      <div className="line ff-timeline-head">
         <b>
-          <Clock3 /> Evidence timeline
+          <Clock3 /> Timeline
         </b>
-        <label className="ff-cutoff" title="Set the cutoff in UTC">
-          <input
-            aria-label="Snapshot time UTC"
-            type={betweenDays ? "datetime-local" : "time"}
-            step={1}
-            value={new Date(current).toISOString().slice(betweenDays ? 0 : 11, 19)}
-            onChange={(e) => {
-              const value = e.target.value;
-              if (!value) return;
-              const ms = Date.parse((betweenDays ? "" : iso.slice(0, 10) + "T") + value + "Z");
-              if (Number.isFinite(ms)) seek(ms);
-            }}
-          />{" "}
-          UTC
-        </label>
+        <div className="ff-timeline-meta">
+          <button
+            type="button"
+            className="ff-speed-btn"
+            aria-label={`Playback speed ${speed}x`}
+            title="Switch playback speed"
+            onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
+          >
+            {speed}×
+          </button>
+          <label className="ff-cutoff" title="Pick a time in UTC">
+            <input
+              aria-label="Snapshot time UTC"
+              type={betweenDays ? "datetime-local" : "time"}
+              step={1}
+              value={new Date(current).toISOString().slice(betweenDays ? 0 : 11, 19)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (!value) return;
+                const ms = Date.parse((betweenDays ? "" : iso.slice(0, 10) + "T") + value + "Z");
+                if (Number.isFinite(ms)) seek(ms);
+              }}
+            />{" "}
+            UTC
+          </label>
+        </div>
       </div>
       <div className="scrub">
         <button
@@ -132,7 +159,38 @@ function Timeline({
         >
           <ChevronRight />
         </button>
-        <div className="track">
+        <div className="track ff-track-expanded">
+          <div className="ff-pins-rail" aria-label="Visible transfer moments">
+            {pins.map((pin) => {
+              const left = Math.max(0, Math.min(100, ((pin.ms - lo) / span) * 100));
+              const isCurrent = Math.abs(pin.ms - current) <= 500;
+              return (
+                <button
+                  key={pin.iso}
+                  type="button"
+                  className={[
+                    "ff-pin",
+                    pin.isLater ? "ff-pin-later" : "",
+                    isCurrent ? "ff-pin-active" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  style={{ left: `${left}%` }}
+                  aria-label={`Jump to ${pin.label} (${pin.detail})`}
+                  title={`${pin.label} · ${pin.detail}`}
+                  onClick={() => {
+                    setPlaying(false);
+                    seek(pin.ms);
+                    onPickTransfer(pin.transferId);
+                  }}
+                >
+                  <span className="ff-pin-tip" aria-hidden="true">
+                    {pin.label} · {pin.detail}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <input
             type="range"
             aria-label="Evidence timeline"
@@ -146,7 +204,7 @@ function Timeline({
               setPlaying(false);
               seek(+e.target.value);
             }}
-            style={{ backgroundSize: ((current - lo) / (hi - lo || 1)) * 100 + "% 100%" }}
+            style={{ backgroundSize: pct + "% 100%" }}
           />
           <div className="line">
             <span>{betweenDays ? day(run.window_start) : clock(run.window_start)}</span>
@@ -169,8 +227,8 @@ function Evidence({ data }: { data: Snapshot }) {
   return (
     <>
       <div className="line case-title">
-        <h2>Case evidence</h2>
-        <span className="tag alert-tag">Relay detected</span>
+        <h2>Why it was flagged</h2>
+        <span className="tag alert-tag">Fast pass-through</span>
       </div>
       <div className="facts">
         <div>
@@ -182,7 +240,7 @@ function Evidence({ data }: { data: Snapshot }) {
           <strong>{methodNames[data.method] || data.method}</strong>
         </div>
       </div>
-      <h3>Why this was flagged</h3>
+      <h3>Key signals</h3>
       <ol className="reasons">
         {data.first_reasons.map((s, i) => (
           <li key={i}>
@@ -193,7 +251,7 @@ function Evidence({ data }: { data: Snapshot }) {
       </ol>
       {data.later_reasons.length > 0 && (
         <>
-          <h3>Later evidence</h3>
+          <h3>Seen later</h3>
           {data.later_reasons.map((s, i) => (
             <p key={i}>{explain(s)}</p>
           ))}
@@ -202,13 +260,13 @@ function Evidence({ data }: { data: Snapshot }) {
       <div className="caution">
         <ShieldQuestion />
         <div>
-          <b>Check for a merchant settlement</b>
-          <p>Can a payout record explain the transfers? A relay alone does not establish fraud.</p>
+          <b>Could be a normal shop payout</b>
+          <p>Check invoices before freezing — fast movement alone isn’t proof.</p>
         </div>
       </div>
       {data.assumptions.length > 0 && (
         <details>
-          <summary>Timing assumptions ({data.assumptions.length})</summary>
+          <summary>Timing notes ({data.assumptions.length})</summary>
           {data.assumptions.map((a) => (
             <p key={a}>{a}</p>
           ))}
@@ -232,17 +290,17 @@ function Ledger({
     <section className="panel ledger" aria-label="Visible transfers">
       <div className="panel-title">
         <h2>
-          Transfer ledger <span className="count">{data.transfers.length}</span>
+          Transfers <span className="count">{data.transfers.length}</span>
         </h2>
         {current && <output>{transferText(current)}</output>}
       </div>
       <div className="ff-scroll">
         <div className="ledger-head">
-          <span>Transfer</span>
-          <span>Route</span>
+          <span>ID</span>
+          <span>From → To</span>
           <span>Sent · UTC</span>
-          <span>Visible · UTC</span>
-          <span>Evidence</span>
+          <span>Seen · UTC</span>
+          <span>When</span>
           <span>Amount</span>
         </div>
         {data.transfers.map((t) => {
@@ -284,11 +342,45 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
     result: CommunityResult;
   }>();
   const [communityRetry, setCommunityRetry] = useState(0);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const communitySeq = useRef(0);
   const key = JSON.stringify([run.run_id, iso, method, caseId, retry]);
-  const result = snapshot?.key === key ? snapshot : undefined;
+  // Keep the last snapshot visible while fetching the next timestamp to eliminate flicker.
+  const isStale = snapshot !== undefined && snapshot.key !== key;
+  const result = snapshot;
   const { queue, data, error } = result || {};
   const activeCaseId = data?.case_id ?? "";
+  const timelinePins: TimelineEventPin[] = (() => {
+    if (!data) return [];
+    const grouped = new Map<string, { ms: number; ids: string[]; firstDetail: string; isLater: boolean }>();
+    for (const t of data.transfers) {
+      const ts = t.occurred_at;
+      const ms = Date.parse(ts);
+      const isLater = data.later_evidence_ids.includes(t.transfer_id);
+      const prev = grouped.get(ts);
+      if (prev) {
+        prev.ids.push(t.transfer_id);
+        prev.isLater = prev.isLater || isLater;
+      } else {
+        grouped.set(ts, {
+          ms,
+          ids: [t.transfer_id],
+          firstDetail: `${t.transfer_id} ${t.sender_id}→${t.receiver_id} (${formatTransferAmount(t)})`,
+          isLater,
+        });
+      }
+    }
+    return Array.from(grouped.entries())
+      .map(([ts, g]) => ({
+        ms: g.ms,
+        iso: ts,
+        label: clock(ts),
+        detail: g.ids.length > 1 ? `${g.ids.length} transfers` : g.firstDetail,
+        transferId: g.ids[g.ids.length - 1],
+        isLater: g.isLater,
+      }))
+      .sort((a, b) => a.ms - b.ms);
+  })();
   const communityKey = activeCaseId
     ? JSON.stringify([run.run_id, activeCaseId, iso, communityRetry])
     : "";
@@ -360,18 +452,30 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
   const warnings = [...new Set(run.warnings)].filter(
     (w) => !w.startsWith("Rules only.") && !rankingWarnings.has(w),
   );
+  const rankingStatus = queue
+    ? deriveRankingStatus({
+        requested_method: queue.requested_method,
+        method: queue.method,
+        model_version: data?.model_version ?? null,
+        warnings: queue.warnings,
+      })
+    : undefined;
+  const fallbackActive = Boolean(
+    rankingStatus &&
+      (rankingStatus.fallback_used || rankingStatus.requested_method !== rankingStatus.actual_method),
+  );
   return (
     <>
       <div className="ff-heading">
         <div>
-          <h1>Transfer investigation</h1>
+          <h1>Investigation</h1>
           <div className="metadata">
             <FileSpreadsheet />
-            <span title={run.run_id}>{sample ? "Synthetic sample" : run.source_name}</span>
+            <span title={run.run_id}>{sample ? "Demo data" : run.source_name}</span>
             <span>{day(iso)}</span>
-            <span>{run.counts.accepted_rows} accepted</span>
+            <span>{run.counts.accepted_rows} transfers</span>
             {run.counts.duplicate_rows > 0 && (
-              <span>{run.counts.duplicate_rows} duplicates removed</span>
+              <span>{run.counts.duplicate_rows} duplicates skipped</span>
             )}
           </div>
         </div>
@@ -379,7 +483,7 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
           {!sample && (
             <button className="secondary" onClick={reset}>
               <RotateCcw />
-              Sample
+              Demo
             </button>
           )}
           <label className="select">
@@ -421,16 +525,13 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
           )}
         </div>
       </div>
-      {queue && (
-        <div style={{ marginBottom: 14 }}>
-          <RankingStatusBanner
-            status={deriveRankingStatus({
-              requested_method: queue.requested_method,
-              method: queue.method,
-              model_version: data?.model_version ?? null,
-              warnings: queue.warnings,
-            })}
-          />
+      {fallbackActive && rankingStatus && (
+        <div className="ff-fallback-inline" role="alert">
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>
+            {rankingStatus.fallback_reason ||
+              "Trained model unavailable — showing rule-based ranking instead."}
+          </span>
         </div>
       )}
       {warnings.map((w) => (
@@ -441,7 +542,7 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
       ))}
       {queue && queue.total > queue.cases.length && (
         <p>
-          Showing the first {queue.cases.length} of {queue.total} cases.
+          Showing {queue.cases.length} of {queue.total} cases.
         </p>
       )}
       <div className="ff-columns">
@@ -451,7 +552,7 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
               <NetworkIcon />
               Money flow
             </h2>
-            <span>
+            <span className={isStale ? "ff-updating-pill" : undefined}>
               {data
                 ? data.nodes.length + " accounts · " + data.transfers.length + " transfers"
                 : clock(iso) + " UTC"}
@@ -464,9 +565,9 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
               {error ? <CircleAlert /> : <ScanSearch />}
               <b>
                 {error
-                  ? "Unable to load evidence"
+                  ? "Couldn’t load transfers"
                   : queue
-                    ? "No relay detected at this time"
+                    ? "Nothing flagged at this time"
                     : "Loading transfers…"}
               </b>
               {error ? (
@@ -480,14 +581,21 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
                 queue && (
                   <span>
                     {Date.parse(iso) < Date.parse(run.window_end)
-                      ? "Advance the timeline to inspect later payments."
-                      : "No visible payments qualified under the current rules."}
+                      ? "Move the slider forward to see later transfers."
+                      : "No transfers matched the rules."}
                   </span>
                 )
               )}
             </div>
           )}
-          <Timeline run={run} iso={iso} change={setIso} active={active} />
+          <Timeline
+            run={run}
+            iso={iso}
+            change={setIso}
+            active={active}
+            pins={timelinePins}
+            onPickTransfer={choose}
+          />
         </section>
         <aside className="panel evidence">
           {data ? (
@@ -502,37 +610,49 @@ export function Investigation({ run, sample, dark, active, reset }: Props) {
                 }
                 communitiesUnavailable={communityResult?.status !== "ready"}
               />
-              <ReviewTools data={data} key={key} />
+              <ReviewTools data={data} key={result?.key || key} />
             </>
           ) : (
             <div className="blank">
               <Timer />
-              <b>{queue ? "No case to review" : "Case evidence"}</b>
-              {queue && "Evidence will appear when a relay qualifies."}
+              <b>{queue ? "No flag yet" : "Why it was flagged"}</b>
+              {queue && "Move forward on the timeline to check later activity."}
             </div>
           )}
         </aside>
       </div>
       {data && <Ledger data={data} selected={selected} choose={choose} />}
-      {data && communityResult && (
-        <div style={{ display: "grid", gap: 20, marginTop: 20 }}>
-          <CommunityPanel
-            result={communityResult}
-            onRetry={() => setCommunityRetry((r) => r + 1)}
-          />
-          {communityResult.status === "ready" && communityResult.data.trace && (
-            <MultiHopEvidence
-              trace={communityResult.data.trace}
-              selectedTransferId={selected}
-              onSelectTransfer={choose}
-            />
-          )}
-        </div>
-      )}
-      {data && (
-        <div className="run-meta">
-          {data.run_id} · {data.case_id} · {data.model_version}
-        </div>
+      {(rankingStatus || (data && communityResult)) && (
+        <details
+          className="ff-advanced"
+          open={advancedOpen}
+          onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+        >
+          <summary>Advanced details · Ranking &amp; graph breakdown</summary>
+          <div className="ff-advanced-body">
+            {rankingStatus && <RankingStatusBanner status={rankingStatus} />}
+            {data && communityResult && (
+              <>
+                <CommunityPanel
+                  result={communityResult}
+                  onRetry={() => setCommunityRetry((r) => r + 1)}
+                />
+                {communityResult.status === "ready" && communityResult.data.trace && (
+                  <MultiHopEvidence
+                    trace={communityResult.data.trace}
+                    selectedTransferId={selected}
+                    onSelectTransfer={choose}
+                  />
+                )}
+              </>
+            )}
+            {data && (
+              <div className="run-meta">
+                {data.run_id} · {data.case_id} · {data.model_version}
+              </div>
+            )}
+          </div>
+        </details>
       )}
     </>
   );

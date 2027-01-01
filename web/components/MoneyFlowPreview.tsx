@@ -22,11 +22,31 @@ export function MoneyFlowPreview() {
         {/* Connector 1: Clean converging bus SVG */}
         <div className="flow-bus" aria-hidden="true">
           <svg viewBox="0 0 60 120" preserveAspectRatio="none" className="flow-bus-svg">
-            <path d="M0 15 C28 15, 32 60, 60 60" className="bus-stroke" />
-            <path d="M0 45 C26 45, 34 60, 60 60" className="bus-stroke" />
-            <path d="M0 75 C26 75, 34 60, 60 60" className="bus-stroke" />
-            <path d="M0 105 C28 105, 32 60, 60 60" className="bus-stroke" />
+            <path id="bus-p1" d="M0 15 C28 15, 32 60, 60 60" className="bus-stroke" />
+            <path id="bus-p2" d="M0 45 C26 45, 34 60, 60 60" className="bus-stroke" />
+            <path id="bus-p3" d="M0 75 C26 75, 34 60, 60 60" className="bus-stroke" />
+            <path id="bus-p4" d="M0 105 C28 105, 32 60, 60 60" className="bus-stroke" />
             <circle cx="57.5" cy="60" r="2.2" className="bus-dot" />
+            <circle r="2.6" className="bus-pulse">
+              <animateMotion dur="2.2s" repeatCount="indefinite" begin="0s">
+                <mpath href="#bus-p1" />
+              </animateMotion>
+            </circle>
+            <circle r="2.6" className="bus-pulse">
+              <animateMotion dur="2.2s" repeatCount="indefinite" begin="0.45s">
+                <mpath href="#bus-p2" />
+              </animateMotion>
+            </circle>
+            <circle r="2.6" className="bus-pulse">
+              <animateMotion dur="2.2s" repeatCount="indefinite" begin="0.9s">
+                <mpath href="#bus-p3" />
+              </animateMotion>
+            </circle>
+            <circle r="2.6" className="bus-pulse">
+              <animateMotion dur="2.2s" repeatCount="indefinite" begin="1.35s">
+                <mpath href="#bus-p4" />
+              </animateMotion>
+            </circle>
           </svg>
         </div>
 
@@ -49,6 +69,7 @@ export function MoneyFlowPreview() {
             <span className="edge-amt">₹9,000</span>
           </div>
           <div className="flow-edge-line">
+            <span className="edge-pulse" aria-hidden="true" />
             <span className="edge-arrow" aria-hidden="true" />
           </div>
           <span className="flow-edge-time">09:03</span>
@@ -73,6 +94,7 @@ export function MoneyFlowPreview() {
             <span className="edge-amt">₹6,000</span>
           </div>
           <div className="flow-edge-line flow-edge-line-accent">
+            <span className="edge-pulse edge-pulse-accent" aria-hidden="true" />
             <span className="edge-arrow edge-arrow-accent" aria-hidden="true" />
           </div>
           <span className="flow-edge-time">09:08</span>

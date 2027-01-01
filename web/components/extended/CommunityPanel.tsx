@@ -1,6 +1,6 @@
 "use client";
 
-import { Network, ShieldAlert, Store } from "lucide-react";
+import { Network, ShieldAlert } from "lucide-react";
 import type { ApiAvailabilityResult, CommunitySnapshot } from "../../lib/extended-api";
 import { formatSafeNumber, formatUtcDateTime } from "../../lib/formatters";
 import { AsyncStateView } from "./AsyncStateView";
@@ -85,15 +85,9 @@ export function CommunityPanel({
       <div className="ffx-callout" role="note">
         <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
         <div>
-          <strong>Proximity is not a fraud probability.</strong>{" "}
-          {snapshot.disclaimer ||
-            "Hop proximity assigns 0.5 raised to the shortest valid ordered hop count from a flagged anchor (never summed across alternative paths)."}
+          <strong>Being close in the graph does not prove fraud.</strong>{" "}
+          A shop or payout hub can connect unrelated people.
         </div>
-      </div>
-
-      <div className="ffx-callout" role="note">
-        <Store size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
-        <div>{merchantContextNote}</div>
       </div>
 
       {snapshot.members.length === 0 ? (

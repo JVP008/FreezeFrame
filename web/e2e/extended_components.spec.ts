@@ -31,17 +31,18 @@ test("showcase and /explorer render intact with RankingStatusBanner and Evaluati
     page.getByRole("region", { name: "Visible transfers" }).getByRole("button"),
   ).toHaveCount(6);
 
-  // RankingStatusBanner reflects active method and visible fallback when switching to model.
+  // Expand technical details to inspect RankingStatusBanner and EvaluationComparisonTable.
+  await page.getByText(/Advanced details · Ranking & graph breakdown/i).click();
   await expect(page.getByText(/Requested:/i)).toBeVisible();
   await page.getByLabel("Ranking method").selectOption("model");
-  await expect(page.getByText(/Trained model unavailable/)).toBeVisible();
+  await expect(page.getByText(/Trained model unavailable/).first()).toBeVisible();
   await expect(page.getByText(/Fallback active/i)).toBeVisible();
 
-  // EvaluationComparisonTable renders real HTTP 200 synthetic evaluation-v1 data.
+  await page.getByText(/Advanced details · Data source & benchmark/i).click();
   const evalRegion = page.getByRole("region", { name: "Evaluation comparison" });
   await expect(evalRegion).toBeVisible();
-  await expect(evalRegion.getByText(/Budget cap: max 5\/hr/i)).toBeVisible();
-  await expect(evalRegion.getByText(/Synthetic/i).first()).toBeVisible();
+  await expect(evalRegion.getByText(/Max 5 reviews\/hr/i)).toBeVisible();
+  await expect(evalRegion.getByText(/Demo benchmark/i).first()).toBeVisible();
 });
 
 test("GET /api/v1/evaluations returns HTTP 200 with honest evaluation-v1 schema", async ({
@@ -80,6 +81,7 @@ test("loading prepared synthetic IBM sample preserves original currencies and wa
   expect(ibm.is_synthetic).toBe(true);
 
   await page.goto("/explorer");
+  await page.getByText(/Advanced details · Data source & benchmark/i).click();
   const ibmRadio = page.locator('[data-source-id="ibm_hi_small"]');
   await expect(ibmRadio).toBeEnabled();
   await ibmRadio.click();

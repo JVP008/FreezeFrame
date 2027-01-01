@@ -50,14 +50,14 @@ export function MerchantCheck({ relay, merchant }: { relay: string; merchant: st
           ))}
         </div>
         <div className="line">
-          <span>Distinct depositors</span>
+          <span>Senders</span>
           <b>{senders}</b>
         </div>
         <div className="line">
-          <span>Relay cases</span>
+          <span>Flagged</span>
           <b>{queue.total}</b>
         </div>
-        <h3>Detector explanation</h3>
+        <h3>Why</h3>
         {queue.cases.map((c) => (
           <div key={c.case_id}>
             {c.first_reasons.map((s) => (
@@ -66,7 +66,7 @@ export function MerchantCheck({ relay, merchant }: { relay: string; merchant: st
           </div>
         ))}
         {!queue.total && (
-          <p>The merchant sent one settlement. No second forwarding account qualified by this cutoff.</p>
+          <p>Just one payout from the shop. Not flagged.</p>
         )}
         <small>{queue.warnings.join(" ")}</small>
       </article>
@@ -77,21 +77,20 @@ export function MerchantCheck({ relay, merchant }: { relay: string; merchant: st
       <div className="ff-heading">
         <div>
           <h1>Merchant check</h1>
-          <p>Two synthetic examples · Same rules at 09:08 UTC</p>
+          <p>Does a normal shop look like fraud? Same rules at 09:08 UTC.</p>
         </div>
       </div>
       <section className="panel merchant-toggle">
         <ReceiptText />
         <div>
-          <b>Include a seller payout</b>
+          <b>Add a shop payout</b>
           <p>
-            Send ₹7,200 from the settlement account to a seller at 09:08. Watch how a legitimate payment
-            changes the result.
+            Send ₹7,200 to a seller at 09:08 and see if the rule flags a normal shop.
           </p>
         </div>
         <button
           role="switch"
-          aria-label="Include a seller payout"
+          aria-label="Add a shop payout"
           aria-checked={fast}
           onClick={() => setFast((f) => !f)}
         >
@@ -111,15 +110,15 @@ export function MerchantCheck({ relay, merchant }: { relay: string; merchant: st
           </button>
         </div>
       ) : !queues.length ? (
-        <div className="blank">Checking both patterns…</div>
+        <div className="blank">Comparing both examples…</div>
       ) : (
         <>
           <div className="compare">
-            {card("Relay example", 4, ["4 payers", "A", "B", "C"], queues[0])}
+            {card("Suspicious chain", 4, ["4 payers", "A", "B", "C"], queues[0])}
             {card(
-              "Merchant example",
+              "Normal shop",
               6,
-              fast ? ["6 buyers", "Shop", "Settlement", "Seller"] : ["6 buyers", "Shop", "Settlement"],
+              fast ? ["6 buyers", "Shop", "Payout", "Seller"] : ["6 buyers", "Shop", "Payout"],
               queues[fast ? 2 : 1],
             )}
           </div>
@@ -128,12 +127,11 @@ export function MerchantCheck({ relay, merchant }: { relay: string; merchant: st
             <div>
               <b>
                 {fast && queues[2].total
-                  ? "A legitimate payout also triggered the rule."
-                  : "More depositors alone do not establish a relay."}
+                  ? "Even a normal shop got flagged."
+                  : "Lots of buyers alone doesn’t mean fraud."}
               </b>
               <span>
-                Ask for the settlement batch, invoice IDs and payout schedule before escalating. These
-                two examples can’t measure an error rate.
+                Check invoices and payout schedule before freezing an account.
               </span>
             </div>
           </div>

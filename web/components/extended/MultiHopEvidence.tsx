@@ -63,19 +63,19 @@ export function MultiHopEvidence({
         <div>
           <h2 className="ffx-title">
             <GitBranch size={18} aria-hidden="true" />
-            Multi-hop transfer path
+            Step-by-step path
           </h2>
           <p className="ffx-subtitle">
-            Start: <strong>{trace.start_account}</strong> · Cutoff {formatUtcDateTime(trace.as_of)}
+            From <strong>{trace.start_account}</strong> at {formatUtcDateTime(trace.as_of)}
           </p>
         </div>
         <div className="ffx-badges">
           <span className="ffx-badge ffx-badge-neutral">
-            Max {formatSafeNumber(truncation.max_hops)} hops
+            Up to {formatSafeNumber(truncation.max_hops)} jumps
           </span>
           <span className="ffx-badge ffx-badge-neutral">
-            Inspected {formatSafeNumber(truncation.inspected_transfers)} /{" "}
-            {formatSafeNumber(truncation.max_transfers)}
+            {formatSafeNumber(truncation.inspected_transfers)} /{" "}
+            {formatSafeNumber(truncation.max_transfers)} checked
           </span>
         </div>
       </div>

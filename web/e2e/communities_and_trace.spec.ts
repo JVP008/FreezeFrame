@@ -23,9 +23,12 @@ test("communities and multi-hop trace track timeline, disclaimer, selection, and
   expect(communitiesBody.disclaimer).toMatch(/not a fraud probability/i);
   expect(communitiesBody.trace).toBeTruthy();
 
+  // Expand Advanced details to inspect CommunityPanel & MultiHopEvidence.
+  await page.getByText(/Advanced details · Ranking & graph breakdown/i).click();
+
   const communityPanel = page.getByRole("region", { name: "Account communities" });
   await expect(communityPanel).toBeVisible();
-  await expect(communityPanel.getByText(/Proximity is not a fraud probability/i)).toBeVisible();
+  await expect(communityPanel.getByText(/Being close in the graph does not prove fraud/i)).toBeVisible();
 
   const tracePanel = page.getByRole("region", { name: /Multi-hop trace from/i });
   await expect(tracePanel).toBeVisible();
@@ -51,11 +54,11 @@ test("communities and multi-hop trace track timeline, disclaimer, selection, and
   await back.click();
   await expect(ledger.getByRole("button")).toHaveCount(6);
   await expect(tracePanel.getByText("T07")).toHaveCount(0);
-  await expect(communityPanel.getByText(/Proximity is not a fraud probability/i)).toBeVisible();
+  await expect(communityPanel.getByText(/Being close in the graph does not prove fraud/i)).toBeVisible();
 
   // Rewind to 09:04 / start: no case exists, so CommunityPanel & MultiHopEvidence clear cleanly.
   await page.getByRole("slider", { name: "Evidence timeline" }).press("Home");
-  await expect(page.getByText("No relay detected at this time")).toBeVisible();
+  await expect(page.getByText("Nothing flagged at this time")).toBeVisible();
   await expect(communityPanel).toHaveCount(0);
   await expect(tracePanel).toHaveCount(0);
 });

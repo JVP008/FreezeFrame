@@ -351,7 +351,7 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
               {dark ? <Sun /> : <Moon />}
             </button>
             {hostedDemo ? (
-              <span title="Use fictional details only, including in review notes.">Synthetic demo</span>
+              <span title="Demo data only — don’t enter real personal details.">Demo data</span>
             ) : (
               <>
                 <input
@@ -370,7 +370,7 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
                   disabled={busy}
                   className="primary"
                   onClick={() => input.current?.click()}
-                  title="Synthetic INR transactions · CSV up to 10 MiB"
+                  title="Upload an INR CSV (up to 10 MB)"
                 >
                   <FileUp /> {busy ? "Loading…" : "Upload CSV"}
                 </button>
@@ -408,43 +408,44 @@ export function Workspace({ relay, merchant }: { relay: string; merchant: string
             <div className="blank">
               <FileSpreadsheet />
               {busy
-                ? "Opening the synthetic example…"
-                : hostedDemo ? "Couldn’t open the synthetic demo. Reload to retry."
-                : "Start FastAPI and retry, or upload a synthetic CSV."}
+                ? "Loading demo case…"
+                : hostedDemo ? "Couldn’t load the demo. Reload to retry."
+                : "Start the backend and retry, or upload a CSV."}
             </div>
           )}
           {loadedSample && run?.run_id === loadedSample.run_id && (
             <SampleCurrencySummary sample={loadedSample} />
           )}
-          <div style={{ marginTop: 20 }}>
-            <DatasetSourceSelector
-              selectedId={sourceId}
-              sources={datasetSources}
-              disabled={busy}
-              onSelect={handleSourceSelect}
-            />
-          </div>
-          <div style={{ marginTop: 20 }}>
-            <EvaluationComparisonTable
-              result={
-                evaluation.status === "ready" && evaluation.data.dataset_scope !== evaluationScope
-                  ? { status: "loading" }
-                  : evaluation
-              }
-              onRetry={() => setEvalRetry((r) => r + 1)}
-            />
-          </div>
+          <details className="ff-advanced">
+            <summary>Advanced details · Data source &amp; benchmark</summary>
+            <div className="ff-advanced-body">
+              <DatasetSourceSelector
+                selectedId={sourceId}
+                sources={datasetSources}
+                disabled={busy}
+                onSelect={handleSourceSelect}
+              />
+              <EvaluationComparisonTable
+                result={
+                  evaluation.status === "ready" && evaluation.data.dataset_scope !== evaluationScope
+                    ? { status: "loading" }
+                    : evaluation
+                }
+                onRetry={() => setEvalRetry((r) => r + 1)}
+              />
+            </div>
+          </details>
         </div>
         {tab === 1 && <MerchantCheck merchant={merchant} relay={relay} />}
         {tab === 2 && <Simulator />}
         <footer className="ff-foot">
-          <span>FreezeFrame &nbsp; / &nbsp; Local prototype · Synthetic data only</span>
+          <span>FreezeFrame · Demo data only — no real accounts or holds</span>
           {!sample && tab === 0 && (
             <button onClick={() => load()}>
-              <RotateCcw /> Return to sample
+              <RotateCcw /> Return to demo
             </button>
           )}
-          <span>All times UTC</span>
+          <span>UTC</span>
         </footer>
       </main>
     </div>
